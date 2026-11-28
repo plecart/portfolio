@@ -204,8 +204,9 @@ le 2026-11-28).
 - CORRECTIF (`1.0.1`) — correctifs, sécurité, dépendances, retouches.
 
 Un merge de Dependabot ou un correctif de sécurité n'est en ligne qu'à la release suivante. Une
-urgence se livre aussitôt, par une release CORRECTIF qui ne porte qu'elle, écrite dès son merge ;
-ce que `main` portait déjà depuis la dernière version part avec elle, et ses notes le disent.
+urgence se livre aussitôt, par une release CORRECTIF écrite dès son merge, sur la tête de `main` :
+ce que `main` portait déjà depuis la dernière version part avec elle, et ses notes le disent — une
+release ne se tague que sur un commit de `main` (« Tag issu de main », ADR 0033).
 
 **Avant la première release**, une fois, avec l'accord du mainteneur : la règle de tag `v*` de
 l'environnement `production`, à côté de celle de `main` (« Amorcer un VPS neuf », étape 6, la

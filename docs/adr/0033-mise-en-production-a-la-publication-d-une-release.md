@@ -97,7 +97,9 @@ merge, sans que le mainteneur ait décidé de livrer.
 **Risques acceptés**
 
 - **Un merge de Dependabot ou un correctif de sécurité n'est en ligne qu'à la release
-  suivante.** Une urgence se livre aussitôt par une release CORRECTIF qui ne porte qu'elle.
+  suivante.** Une urgence se livre aussitôt par une release CORRECTIF taggée sur la tête de
+  `main`, qui emporte aussi ce que `main` portait depuis la dernière version : une branche de
+  correctif depuis le tag est écartée, le pas « Tag issu de main » refusant tout tag hors de `main`.
 - **Le cache des couches de `main` n'est plus rafraîchi par `publish`.** Le run d'une release
   lit l'entrée de `main`, la branche par défaut, et écrit la sienne sous la portée de son tag,
   que seule une relance de ce run relit — « cannot restore caches created for different tag
