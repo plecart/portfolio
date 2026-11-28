@@ -20,21 +20,26 @@
 # `FROM` dépassent donc 100 colonnes : image et empreinte doivent tenir sur la première ligne de
 # l'instruction, la seule que lise Dependabot.
 
-# Nommée une fois et réutilisée par les deux étages : deux `FROM` littéraux finiraient par
+# Nommée une fois et réutilisée par `paquets` et `build` : deux `FROM` littéraux finiraient par
 # diverger, et l'étage d'exécution est justement celui qu'on relit le moins. Debian 13, la stable
 # en cours : Debian 12 est sorti du support de sécurité régulier le 2026-06-11 (ADR 0014).
-FROM python:3.12.16-slim-trixie@sha256:8523d6abeb48ceae0b7240d30c5808fc26cb79c1a635bacdf19cf3baecfbec07 AS base
+FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
 
 # `paquets` : l'étage que la CI reconstruit à chaque build, sans son cache (`ci.yml`) — les paquets
-# de Debian suivent ses dépôts, pas un fichier du dépôt qu'une clé de cache suivrait. Les étages
-# `build` et `runtime` en partent.
+# de Debian suivent ses dépôts, pas un fichier du dépôt qu'une clé de cache suivrait. L'étage
+# `runtime` en part ; `build`, dont seuls des fichiers sortent, part de `base` pour garder le cache
+# de ses dépendances.
 #
 # CVE-2026-124851 (HIGH) : `libzstd1`, lié par `libssl3t64`, est corrigé dans Debian
 # (1.5.7+dfsg-1+deb13u1) mais dans aucune image `python:3.12.16-slim-trixie` publiée — relevé le
-# 2026-11-28 sur l'empreinte 5b5fe805, qui porte encore 1.5.7+dfsg-1. Monté ici jusqu'à ce qu'une
-# empreinte de l'image de base l'embarque : retirer alors cet étage, le scan le dira.
+# 2026-11-28 sur l'empreinte 5b5fe805, qui porte encore 1.5.7+dfsg-1 (et déjà apt 3.0.4, corrigé).
+# Monté ici jusqu'à ce qu'une empreinte de l'image de base l'embarque. Le scan ne le dira pas : à
+# chaque montée d'empreinte, lire `dpkg-query -W libzstd1` dans la nouvelle image de base, et
+# retirer cet étage dès qu'elle porte 1.5.7+dfsg-1+deb13u1.
 FROM base AS paquets
-RUN apt-get update     && apt-get install --only-upgrade --yes --no-install-recommends libzstd1     && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+    && apt-get install --only-upgrade --yes --no-install-recommends libzstd1 \
+    && rm -rf /var/lib/apt/lists/*
 
 # `uv` dans un étage à lui plutôt que dans un `COPY --from=<image>` : Dependabot ne lit que les
 # lignes `FROM`, et une image citée seulement par `COPY --from` ne serait jamais mise à jour.
@@ -43,7 +48,7 @@ RUN apt-get update     && apt-get install --only-upgrade --yes --no-install-reco
 FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
 
 
-FROM paquets AS build
+FROM base AS build
 
 COPY --from=uv /uv /bin/uv
 
