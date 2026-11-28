@@ -25,6 +25,17 @@
 # en cours : Debian 12 est sorti du support de sécurité régulier le 2026-06-11 (ADR 0014).
 FROM python:3.12.16-slim-trixie@sha256:8523d6abeb48ceae0b7240d30c5808fc26cb79c1a635bacdf19cf3baecfbec07 AS base
 
+# `paquets` : l'étage que la CI reconstruit à chaque build, sans son cache (`ci.yml`) — les paquets
+# de Debian suivent ses dépôts, pas un fichier du dépôt qu'une clé de cache suivrait. Les étages
+# `build` et `runtime` en partent.
+#
+# CVE-2026-124851 (HIGH) : `libzstd1`, lié par `libssl3t64`, est corrigé dans Debian
+# (1.5.7+dfsg-1+deb13u1) mais dans aucune image `python:3.12.16-slim-trixie` publiée — relevé le
+# 2026-11-28 sur l'empreinte 5b5fe805, qui porte encore 1.5.7+dfsg-1. Monté ici jusqu'à ce qu'une
+# empreinte de l'image de base l'embarque : retirer alors cet étage, le scan le dira.
+FROM base AS paquets
+RUN apt-get update     && apt-get install --only-upgrade --yes --no-install-recommends libzstd1     && rm -rf /var/lib/apt/lists/*
+
 # `uv` dans un étage à lui plutôt que dans un `COPY --from=<image>` : Dependabot ne lit que les
 # lignes `FROM`, et une image citée seulement par `COPY --from` ne serait jamais mise à jour.
 # Version figée, comme toutes les épingles du dépôt : `latest` ferait dépendre la
@@ -32,7 +43,7 @@ FROM python:3.12.16-slim-trixie@sha256:8523d6abeb48ceae0b7240d30c5808fc26cb79c1a
 FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
 
 
-FROM base AS build
+FROM paquets AS build
 
 COPY --from=uv /uv /bin/uv
 
@@ -75,7 +86,7 @@ RUN SECRET_KEY=valeur-factice-du-build-qui-ne-signe-rien-hors-de-cette-commande 
     .venv/bin/python apps/api/manage.py collectstatic --noinput
 
 
-FROM base AS runtime
+FROM paquets AS runtime
 
 # Rien de l'étage de build ne traverse, sinon l'environnement et le code : ni `uv`, ni son cache,
 # ni les outils de développement, écartés par `--no-dev`.
