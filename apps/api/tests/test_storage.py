@@ -16,11 +16,14 @@ from botocore.client import BaseClient
 from botocore.response import StreamingBody
 from botocore.stub import ANY, Stubber
 from config.storage import media_storage
+from content.models import GalleryImage
 from content.variants import make_variants
 from django.core.files.storage import Storage, storages
+from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from test_env import R2_ENVIRONMENT, build_env, set_variables
 from test_variants import encoded
+from test_videos import CAPTIONS, MP4
 
 BUCKET = R2_ENVIRONMENT["MEDIA_R2_BUCKET"]
 
@@ -122,5 +125,38 @@ def test_une_variante_arrive_sur_r2_sous_le_type_webp(
             },
         )
         make_variants(r2_storage, "images/abc/original.png")
+
+        bucket.assert_no_pending_responses()
+
+
+@pytest.mark.parametrize(
+    ("field", "content", "content_type"),
+    [("video", MP4, "video/mp4"), ("captions", CAPTIONS, "text/vtt")],
+    ids=["vidéo", "sous-titres"],
+)
+def test_une_video_et_ses_sous_titres_arrivent_sur_r2_sous_leur_type(
+    r2_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
+    content: bytes,
+    content_type: str,
+) -> None:
+    """Jamais le type que le navigateur déclare : un navigateur refuse une piste `<track>` que R2
+    ne sert pas en `text/vtt`. `django-storages` prend le type du fichier envoyé avant celui qu'il
+    devine d'après le nom (`_get_write_parameters`) ; la devinette est neutralisée, comme pour une
+    variante, et le fichier se déclare `application/octet-stream`."""
+    monkeypatch.setattr(mimetypes, "guess_type", guess_no_type)
+    monkeypatch.setattr(GalleryImage._meta.get_field(field), "storage", r2_storage)
+    declared = SimpleUploadedFile("fichier", content, "application/octet-stream")
+
+    with Stubber(bucket_client(r2_storage)) as bucket:
+        # Le nom engendré, libre à son enregistrement.
+        bucket.add_client_error("head_object", http_status_code=404)
+        bucket.add_response(
+            "put_object",
+            {},
+            {"Bucket": BUCKET, "Key": ANY, "Body": ANY, "ContentType": content_type},
+        )
+        getattr(GalleryImage(), field).save("fichier", declared, save=False)
 
         bucket.assert_no_pending_responses()

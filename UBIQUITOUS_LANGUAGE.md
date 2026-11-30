@@ -81,12 +81,15 @@ Supprimer le projet supprime sa galerie. L'écran Projet la saisit dans un table
 technologies, où l'auteur ajoute, retire et ordonne les images par glisser-déposer avant
 d'enregistrer une fois ; une ligne neuve laissée vide n'enregistre rien, et un projet sans image
 est refusé, brouillon compris. Il montre l'aperçu de chaque original enregistré et son état, qui
-ne s'y modifie pas.
+ne s'y modifie pas. Une image peut porter une vidéo, dont elle est l'aperçu, et ses sous-titres
+(#291).
 
 | Terme | Identifiant | Règle |
 |---|---|---|
 | original | `original` | image JPEG — à plusieurs images comprise, comme bien des photos de téléphone —, PNG ou WebP, reconnue à son contenu, jamais à son nom ; 10 Mo au plus ; stockée sous un nom engendré — `images/<identifiant aléatoire>/original.<extension du format>` —, nouveau à chaque téléversement ; validée et lue au téléversement seulement : un fichier stocké n'est jamais relu |
 | largeur, hauteur | `width`, `height` | en pixels, lues dans l'original téléversé, jamais saisies |
+| vidéo | `video` | facultative ; un MP4 dont la piste vidéo est en H.264 et la piste son, s'il en a une, en AAC, reconnu à son contenu, jamais à son nom ; 50 Mo et 3 min au plus ; gardée telle que déposée, sans réencodage ; stockée sous un nom engendré — `videos/<identifiant aléatoire>/video.mp4` —, nouveau à chaque téléversement, servie en `video/mp4` ; validée au téléversement seulement ; l'original de l'image est son aperçu |
+| sous-titres | `captions` | facultatifs, seulement avec une vidéo ; un fichier WebVTT en UTF-8 — marque d'ordre d'octets tolérée —, de 256 Ko au plus ; stockés sous `videos/<identifiant aléatoire>/captions.vtt`, servis en `text/vtt` |
 | légende | `caption` | obligatoire, 50 caractères au plus, jamais faite d'espaces seulement ; elle sert de texte alternatif |
 | état | `state` | en attente `pending` · prêt `ready` · échec `failed` ; une image naît en attente, et y revient quand son original est remplacé ; seul le worker le fait avancer |
 | variantes | `variants` | liste d'objets `{name, width, height}` — `name` est le nom de stockage de la variante —, vide sauf à l'état prêt ; seul le worker l'écrit |
@@ -95,7 +98,8 @@ ne s'y modifie pas.
 
 Supprimer une image, seule ou avec son projet, ou remplacer son original supprime du stockage
 l'ancien original et ses variantes, une fois la transaction validée ; une transaction annulée
-n'en supprime aucun.
+n'en supprime aucun. Il en va de même de sa vidéo et de ses sous-titres, supprimés avec l'image,
+ou remplacés ou retirés.
 
 ## Couverture
 

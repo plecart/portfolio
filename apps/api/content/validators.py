@@ -35,7 +35,7 @@ def validate_svg(file: File[bytes]) -> None:
     """
     # `_committed`, posé par `FieldFile` : vrai pour le fichier que le stockage tient déjà, faux
     # pour un téléversement, absent d'un fichier hors de tout champ — le concept de
-    # `OriginalFile.stored` (`content/images.py`).
+    # `is_stored` (`content/stored_files.py`).
     if getattr(file, "_committed", False):
         return
     if PurePath(file.name or "").suffix.lower() != ".svg" or _root_tag(file) != SVG_ROOT:
