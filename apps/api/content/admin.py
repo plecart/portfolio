@@ -1,15 +1,16 @@
 """Écrans d'admin du contenu."""
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar
 
 from config import strings
 from django.contrib import admin
-from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
+from django.contrib.admin.widgets import AdminFileWidget, RelatedFieldWidgetWrapper
 from django.db.models import Field
 from django.forms import CharField, ModelForm
 from django.forms import Field as FormField
+from django.forms.renderers import BaseRenderer
 from django.http import HttpRequest
 from django.utils.html import format_html
 from django.utils.safestring import SafeString, mark_safe
@@ -25,6 +26,7 @@ from content.models import (
     Technology,
 )
 from content.preview import MarkdownFieldsAdmin
+from content.videos import VideoField
 
 # Le côté de l'aperçu d'une icône dans la liste, en pixels : il tient dans une ligne de l'admin.
 ICON_PREVIEW_SIZE = 24
@@ -34,6 +36,10 @@ IMAGE_PREVIEW_SIZE = 120
 
 # La classe de l'aperçu d'une image, que `image_preview.css` lit.
 IMAGE_PREVIEW_CLASS = "image-preview"
+
+# La classe du bloc de la vidéo d'une image et de la capture de son aperçu, que
+# `video_capture.js` et `image_preview.css` lisent.
+VIDEO_CAPTURE_CLASS = "video-capture"
 
 # Le refus d'un champ d'une image laissé vide : celui de la contrainte qui dit la même chose.
 IMAGE_REQUIRED_MESSAGES = {
@@ -181,6 +187,38 @@ class GalleryFormSet(SortableFormSet[GalleryImage, Project]):
         return math.inf if position is None else position
 
 
+class VideoCaptureInput(AdminFileWidget):
+    """L'entrée de la vidéo d'une image, suivie de la capture de son aperçu (décision 2 de #291) :
+    un lecteur et un bouton, que `video_capture.js` montre quand une vidéo est choisie, et une zone
+    d'état, qu'il remplit une fois l'image capturée. Le bloc porte l'annonce de la capture et le nom
+    du fichier capturé : le script n'écrit aucun texte en dur. La ligne modèle du tableau porte
+    aussi son bloc, que Django recopie dans chaque ligne ajoutée."""
+
+    class Media:
+        css: ClassVar[dict[str, tuple[str, ...]]] = {"all": ("content/admin/image_preview.css",)}
+        js = ("content/admin/video_capture.js",)
+
+    def render(
+        self,
+        name: str,
+        value: Any,
+        attrs: dict[str, Any] | None = None,
+        renderer: BaseRenderer | None = None,
+    ) -> SafeString:
+        """L'entrée de fichier de Django, puis le lecteur, le bouton et la zone d'état, dans un même
+        bloc ; `type="button"`, sans quoi le bouton enverrait le formulaire."""
+        return format_html(
+            '<div class="{block}" data-captured="{captured}" data-file-name="{file_name}">'
+            "{input}<video controls hidden></video>"
+            '<button type="button" disabled hidden>{capture}</button><p role="status"></p></div>',
+            block=VIDEO_CAPTURE_CLASS,
+            captured=strings.VIDEO_PREVIEW_CAPTURED,
+            file_name=strings.VIDEO_PREVIEW_FILE_NAME,
+            input=super().render(name, value, attrs, renderer),
+            capture=strings.VIDEO_PREVIEW_CAPTURE,
+        )
+
+
 class GalleryInline(SortableInline[GalleryImage, Project]):
     """La galerie d'un projet, sous ses technologies : des images que l'auteur ajoute, retire et
     ordonne par glisser-déposer, puis enregistre une fois ; la première est la couverture
@@ -189,7 +227,8 @@ class GalleryInline(SortableInline[GalleryImage, Project]):
 
     Chaque image enregistrée montre son aperçu, et son état en texte, sous son libellé : seul le
     worker de #12 le fait avancer (décision 5). Une image peut porter une vidéo et ses sous-titres,
-    à côté de son original, qui en est l'aperçu — jamais la couverture (#291).
+    à côté de son original, qui en est l'aperçu — jamais la couverture (#291) ; l'aperçu se capture
+    dans la vidéo choisie, avant l'envoi (`VideoCaptureInput`).
     """
 
     # La feuille des aperçus ; le script et la feuille des lignes ordonnables viennent de
@@ -199,6 +238,9 @@ class GalleryInline(SortableInline[GalleryImage, Project]):
 
     model = GalleryImage
     formset = GalleryFormSet
+    formfield_overrides: ClassVar[Mapping[type[Field[Any, Any]], Mapping[str, Any]]] = {
+        VideoField: {"widget": VideoCaptureInput}
+    }
     fields = ("move", "preview", "original", "video", "captions", "caption", "state", "position")
     readonly_fields = ("move", "preview", "state")
     verbose_name_plural = strings.GALLERY_HEADING

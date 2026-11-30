@@ -29,13 +29,16 @@ INLINE_CODE = re.compile(
 # La politique de l'admin, directive par directive, le nonce de la requête masqué : scripts et
 # styles du projet ou de la page, par nonce ; aucun `unsafe-inline`, aucune source tierce — sous le
 # disque de la suite, `img-src` n'a pas l'hôte des médias. Sans `connect-src`, la requête de
-# l'aperçu Markdown vers l'admin retombe sur `default-src`.
+# l'aperçu Markdown vers l'admin retombe sur `default-src`. `media-src` admet `blob:`, l'adresse du
+# fichier local dont l'écran Projet capture l'aperçu d'une vidéo (journal de spec de #291), sans
+# l'hôte des médias : la vidéo stockée n'y est pas relue.
 MASKED_NONCE = "'nonce-…'"
 POLICY = {
     "default-src": {"'self'"},
     "script-src": {"'self'", MASKED_NONCE},
     "style-src": {"'self'", MASKED_NONCE},
     "img-src": {"'self'"},
+    "media-src": {"'self'", "blob:"},
     "object-src": {"'none'"},
     "base-uri": {"'self'"},
     "form-action": {"'self'"},

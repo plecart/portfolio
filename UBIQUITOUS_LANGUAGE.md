@@ -82,7 +82,9 @@ technologies, où l'auteur ajoute, retire et ordonne les images par glisser-dép
 d'enregistrer une fois ; une ligne neuve laissée vide n'enregistre rien, et un projet sans image
 est refusé, brouillon compris. Il montre l'aperçu de chaque original enregistré et son état, qui
 ne s'y modifie pas. Une image peut porter une vidéo, dont elle est l'aperçu, et ses sous-titres,
-sauf la première, la couverture (#291).
+sauf la première, la couverture (#291). Cet aperçu s'y capture dans la vidéo choisie, avant
+l'envoi : l'auteur la fait défiler jusqu'à l'instant voulu, et l'image affichée devient l'original
+de la ligne.
 
 | Terme | Identifiant | Règle |
 |---|---|---|

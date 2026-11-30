@@ -23,6 +23,7 @@ from django.utils.html import escape
 from django.utils.text import capfirst
 from factories import BLANK, gallery_image, image_upload, project, saved, technology
 from pytest_django import DjangoCaptureOnCommitCallbacks
+from static_code import code
 from test_project_admin import (
     GALLERY,
     INLINE_ROWS_SCRIPT,
@@ -693,6 +694,58 @@ def test_le_selecteur_de_fichiers_de_la_video_et_des_sous_titres_propose_leurs_t
         form.fields["video"].widget.attrs["accept"],
         form.fields["captions"].widget.attrs["accept"],
     ) == ("video/mp4", ".vtt,text/vtt")
+
+
+# Le script de la capture de l'aperçu d'une vidéo (décision 2 de #291), et la classe du bloc qu'il
+# lit : écrite ici et non lue sur l'admin, pour qu'un nom changé d'un seul côté fasse rougir ce
+# fichier.
+VIDEO_CAPTURE_SCRIPT = "content/admin/video_capture.js"
+VIDEO_CAPTURE_CLASS = "video-capture"
+
+
+@pytest.mark.django_db
+def test_chaque_ligne_de_la_galerie_porte_la_capture_de_l_apercu_de_sa_video(
+    admin_client: Client,
+) -> None:
+    """`video_capture.js` n'a pas de test de navigateur (ADR 0013) : la capture se vérifie à
+    l'écran, et ce test en tient la part serveur. L'écran charge le script. Chaque ligne de la
+    galerie, enregistrée ou neuve, et la ligne modèle que Django recopie portent leur bloc :
+    l'entrée de la vidéo, un lecteur et un bouton natif au libellé du catalogue, cachés jusqu'au
+    choix d'une vidéo, une zone d'état, et ce que le script affiche ou nomme — l'annonce de la
+    capture, le nom du fichier capturé. Le script lit les prises que le bloc et la ligne livrent :
+    l'entrée de l'original y est un sélecteur de fichier dont le nom finit par `-original`."""
+    portfolio = saved_project(saved(technology(name="Django")))
+    response = admin_client.get(reverse("admin:content_project_change", args=[portfolio.pk]))
+    gallery = inline_group(response, GALLERY)
+    page = group(response.content.decode(), GALLERY)
+    rows = [*(str(index) for index in range(len(gallery.formset.forms))), "__prefix__"]
+    block = (
+        f'<div class="{VIDEO_CAPTURE_CLASS}" data-captured="{escape(strings.VIDEO_PREVIEW_CAPTURED)}"'
+        f' data-file-name="{escape(strings.VIDEO_PREVIEW_FILE_NAME)}"><input type="file" name="'
+    )
+    capture = (
+        '<video controls hidden></video><button type="button" disabled hidden>'
+        f'{escape(strings.VIDEO_PREVIEW_CAPTURE)}</button><p role="status"></p></div>'
+    )
+
+    assert static(VIDEO_CAPTURE_SCRIPT) in str(gallery.media)
+    assert re.findall(rf'{re.escape(block)}([^"]+)"', page) == [
+        f"{GALLERY}-{row}-video" for row in rows
+    ]
+    assert page.count(capture) == len(rows)
+    assert all(f'<input type="file" name="{GALLERY}-{row}-original"' in page for row in rows)
+    script = code(VIDEO_CAPTURE_SCRIPT)
+    for hook in (
+        f".{VIDEO_CAPTURE_CLASS}",
+        '"video"',
+        '"button"',
+        "[role=status]",
+        "dataset.captured",
+        "dataset.fileName",
+        'closest("tr")',
+        'input[type="file"][name$="-original"]',
+    ):
+        assert hook in script
 
 
 @pytest.mark.django_db
