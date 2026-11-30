@@ -72,11 +72,12 @@ UPSTREAM = {
 }
 
 # Les en-têtes de sécurité de l'hôte du site (brief de #16, décision 3 ; PRD « Sécurité ») : la
-# politique n'admet que des fichiers servis par le site, les appels à l'API et les images de
-# `media` ; ni `data:`, ni `unsafe-inline`.
+# politique n'admet que des fichiers servis par le site, les appels à l'API, et les images, les
+# vidéos et leurs sous-titres de `media` (#291) ; ni `data:`, ni `unsafe-inline`.
 SITE_SECURITY_HEADERS = {
     "Content-Security-Policy": (
         f"default-src 'self'; connect-src https://{API}; img-src 'self' https://{MEDIA}; "
+        f"media-src 'self' https://{MEDIA}; "
         "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     ),
     "X-Frame-Options": "DENY",
