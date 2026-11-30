@@ -152,6 +152,13 @@ CAPTIONS_FORMAT_UNSUPPORTED = "Les sous-titres doivent être un fichier WebVTT, 
 CAPTIONS_TOO_LARGE = "Les sous-titres pèsent 256 Ko au plus."
 CAPTIONS_WITHOUT_VIDEO = "Seule une vidéo porte des sous-titres."
 
+# Vidéo d'une image de galerie : la capture de son aperçu dans l'écran Projet (décision 2) — le
+# bouton, ce que la zone d'état annonce une fois l'image capturée, et le nom du fichier capturé,
+# que l'entrée de l'original montre
+VIDEO_PREVIEW_CAPTURE = "Utiliser cette image comme aperçu"
+VIDEO_PREVIEW_CAPTURED = "Image capturée : elle devient l’aperçu à l’enregistrement."
+VIDEO_PREVIEW_FILE_NAME = "apercu.jpg"
+
 # Image de galerie : modèle et champ
 GALLERY_IMAGE = "image de galerie"
 GALLERY_IMAGES = "images de galerie"

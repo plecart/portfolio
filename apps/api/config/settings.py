@@ -59,13 +59,17 @@ CSRF_COOKIE_SECURE = not DEBUG
 # du projet compris, viennent de l'origine ou portent le nonce de la requête, que ses gabarits
 # posent (`{% csp_nonce_attr %}`) ; aucun `unsafe-inline`, aucune source tierce, sauf l'hôte des
 # médias sous R2, où pointent ses aperçus d'images. La requête de l'aperçu Markdown (`connect-src`)
-# retombe sur `default-src`. Les quatre dernières directives sont posées à part : `base-uri`,
-# `form-action` et `frame-ancestors` n'y retombent pas, et `object-src` y vaudrait `'self'`.
+# retombe sur `default-src`. Le lecteur où l'écran Projet capture l'aperçu d'une vidéo lit le
+# fichier local par une adresse `blob:` (`media-src`), jamais la vidéo stockée, que l'admin ne relit
+# pas : l'hôte des médias n'y entre pas (journal de spec de #291). Les quatre dernières directives
+# sont posées à part : `base-uri`, `form-action` et `frame-ancestors` n'y retombent pas, et
+# `object-src` y vaudrait `'self'`.
 SECURE_CSP = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, CSP.NONCE],
     "style-src": [CSP.SELF, CSP.NONCE],
     "img-src": [CSP.SELF, f"https://{env.MEDIA_HOST}"] if env.MEDIA_STORAGE == "r2" else [CSP.SELF],
+    "media-src": [CSP.SELF, "blob:"],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "form-action": [CSP.SELF],

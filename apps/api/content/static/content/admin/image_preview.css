@@ -8,3 +8,12 @@
     object-fit: contain;
     background: var(--darkened-bg);
 }
+
+/*
+ * Le lecteur de la vidéo choisie, où l'auteur capture son aperçu (`VideoCaptureInput`) : la vidéo
+ * entière, dans un carré de 240 px au plus.
+ */
+.video-capture video {
+    max-width: 240px;
+    max-height: 240px;
+}
