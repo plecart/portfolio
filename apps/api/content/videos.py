@@ -21,6 +21,7 @@ from typing import Any, ClassVar, NamedTuple, cast
 from uuid import uuid4
 
 from config import strings
+from django import forms
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.core.files.uploadedfile import UploadedFile
@@ -222,6 +223,8 @@ def movie_duration(file: File[Any], header: Box) -> tuple[int, int]:
         ValidationError: `video_format_unsupported`, pour une version autre que 0 ou 1, ou une
             échelle nulle.
     """
+    # ponytail: la durée du seul `mvhd` — un MP4 fragmenté peut y annoncer 0, la sienne vivant dans
+    # ses fragments ; lire `mvex`/`mehd` si un tel fichier doit tenir la borne des 3 min.
     layout = MOVIE_HEADER_LAYOUTS.get(read(file, header.start, 1, header.end)[0])
     if layout is None:
         raise unsupported()
@@ -355,11 +358,28 @@ class MediaFile(FieldFile):
 
 class MediaField(UploadValidatedField):
     """Le champ d'un fichier de la vidéo d'une image : son nom dans son dossier et son type servi
-    (`MediaFile.save`) ; validé au téléversement seulement, comme un original."""
+    (`MediaFile.save`), et les types que le sélecteur de fichiers propose ; validé au téléversement
+    seulement, comme un original."""
 
     attr_class = MediaFile
     stored_name: ClassVar[str]
     content_type: ClassVar[str]
+    # Un confort, comme pour l'original (`ACCEPTED_TYPES`) : le contenu reste seul juge.
+    accept: ClassVar[str]
+
+    def formfield(self, **kwargs: Any) -> forms.Field | None:
+        """Le champ de formulaire de Django — celui de l'admin —, sans borne sur la longueur du
+        nom du fichier téléversé : le nom de l'auteur n'est pas gardé (`MediaFile.save`). Son
+        sélecteur propose `accept`.
+
+        Args:
+            kwargs: ceux de `Field.formfield` ; l'admin y passe son widget de fichier.
+        """
+        defaults: dict[str, Any] = {"max_length": None}
+        field = super().formfield(**{**defaults, **kwargs})
+        if field is not None:
+            field.widget.attrs["accept"] = self.accept
+        return field
 
 
 class VideoField(MediaField):
@@ -367,6 +387,7 @@ class VideoField(MediaField):
 
     stored_name = "video.mp4"
     content_type = "video/mp4"
+    accept = "video/mp4"
 
 
 class CaptionsField(MediaField):
@@ -375,3 +396,5 @@ class CaptionsField(MediaField):
 
     stored_name = "captions.vtt"
     content_type = "text/vtt"
+    # L'extension aussi : le sélecteur la reconnaît même là où le type d'un `.vtt` est inconnu.
+    accept = ".vtt,text/vtt"

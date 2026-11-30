@@ -34,6 +34,9 @@ export interface components {
          * GalleryImageOut
          * @description Une image de la galerie. Une image en attente ou en échec est exposée avec son état et
          *     sans variante (décision 4) : le front décide ce qu'il dessine.
+         *
+         *     `video` vaut `null` pour une image qui n'en porte pas ; l'image d'une vidéo en est l'aperçu,
+         *     servi par ses variantes (#291).
          */
         GalleryImageOut: {
             /** Caption */
@@ -45,6 +48,7 @@ export interface components {
             state: components["schemas"]["ProcessingState"];
             /** Variants */
             variants: components["schemas"]["VariantOut"][];
+            video: components["schemas"]["VideoOut"] | null;
         };
         /**
          * ProcessingState
@@ -157,6 +161,17 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+        };
+        /**
+         * VideoOut
+         * @description La vidéo d'une image : l'adresse du MP4, et celle de ses sous-titres WebVTT, `null` sans
+         *     sous-titres (#291).
+         */
+        VideoOut: {
+            /** Url */
+            url: string;
+            /** Captions */
+            captions: string | null;
         };
     };
     responses: never;

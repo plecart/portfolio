@@ -34,7 +34,7 @@
   "components": {
     "schemas": {
       "GalleryImageOut": {
-        "description": "Une image de la galerie. Une image en attente ou en échec est exposée avec son état et\nsans variante (décision 4) : le front décide ce qu'il dessine.",
+        "description": "Une image de la galerie. Une image en attente ou en échec est exposée avec son état et\nsans variante (décision 4) : le front décide ce qu'il dessine.\n\n`video` vaut `null` pour une image qui n'en porte pas ; l'image d'une vidéo en est l'aperçu,\nservi par ses variantes (#291).",
         "properties": {
           "caption": {
             "title": "Caption",
@@ -57,6 +57,16 @@
             },
             "title": "Variants",
             "type": "array"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -64,7 +74,8 @@
           "width",
           "height",
           "state",
-          "variants"
+          "variants",
+          "video"
         ],
         "title": "GalleryImageOut",
         "type": "object"
@@ -284,6 +295,32 @@
           "height"
         ],
         "title": "VariantOut",
+        "type": "object"
+      },
+      "VideoOut": {
+        "description": "La vidéo d'une image : l'adresse du MP4, et celle de ses sous-titres WebVTT, `null` sans\nsous-titres (#291).",
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "captions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captions"
+          }
+        },
+        "required": [
+          "url",
+          "captions"
+        ],
+        "title": "VideoOut",
         "type": "object"
       }
     }

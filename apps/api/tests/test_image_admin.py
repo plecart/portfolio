@@ -1,7 +1,8 @@
 """Tests des images d'un projet dans l'écran Projet : le tableau de la galerie, ordonnable, exigé,
 dont la première image est la couverture ; ses aperçus et ses états (brief de #9, décisions 2, 3,
-4 et 11). Les règles de chaque image sont éprouvées dans `test_images.py` ; ici, ce que l'écran en
-montre et en refuse, et la forme de la couverture, qu'il est seul à tenir."""
+4 et 11) ; la vidéo qu'une image peut porter (#291). Les règles de chaque image sont éprouvées dans
+`test_images.py` et `test_videos.py` ; ici, ce que l'écran en montre et en refuse, et la forme de
+la couverture, qu'il est seul à tenir."""
 
 import re
 from pathlib import Path
@@ -35,6 +36,14 @@ from test_project_admin import (
     rendered_data,
     saved_project,
 )
+from test_videos import (
+    CAPTIONS,
+    MAX_CAPTIONS_SIZE,
+    MAX_SECONDS,
+    captions_upload,
+    mp4,
+    video_upload,
+)
 
 # La feuille de l'aperçu des images (`GalleryInline`).
 IMAGE_PREVIEW_STYLE = "content/admin/image_preview.css"
@@ -47,6 +56,8 @@ PREVIEW_CLASS = "image-preview"
 IMAGE_COLUMNS = {
     "preview": strings.IMAGE_PREVIEW,
     "original": strings.IMAGE_ORIGINAL,
+    "video": strings.VIDEO,
+    "captions": strings.CAPTIONS,
     "caption": strings.IMAGE_CAPTION,
     "state": strings.IMAGE_STATE,
 }
@@ -89,6 +100,36 @@ SHAPE_REFUSALS = [
 # Une image libre, qui ne peut pas être la couverture : en paysage, assez haute pour ne recevoir
 # qu'un refus en tête.
 LANDSCAPE = (MIN_SIDE + 400, MIN_SIDE)
+
+# Ce qu'une vidéo ou ses sous-titres refusent sur une ligne qui n'est pas la couverture, chaque fois
+# avec le seul message de la règle enfreinte (#291, décision 3) : chacune de leurs règles, sauf le
+# poids d'une vidéo, que le client de test enverrait entier — `test_videos.py` l'éprouve.
+VIDEO_REFUSALS = [
+    (
+        "fichier qui n'est pas une vidéo",
+        {"video": video_upload(b"Pas une video.")},
+        strings.VIDEO_FORMAT_UNSUPPORTED,
+    ),
+    (
+        "vidéo de plus de 3 min",
+        {"video": video_upload(mp4(seconds=MAX_SECONDS + 1))},
+        strings.VIDEO_TOO_LONG,
+    ),
+    (
+        "sous-titres qui ne sont pas un fichier WebVTT",
+        {"video": video_upload(), "captions": captions_upload(b"Pas des sous-titres.")},
+        strings.CAPTIONS_FORMAT_UNSUPPORTED,
+    ),
+    (
+        "sous-titres de plus de 256 Ko",
+        {
+            "video": video_upload(),
+            "captions": captions_upload(CAPTIONS + b"a" * (MAX_CAPTIONS_SIZE + 1 - len(CAPTIONS))),
+        },
+        strings.CAPTIONS_TOO_LARGE,
+    ),
+    ("sous-titres sans vidéo", {"captions": captions_upload()}, strings.CAPTIONS_WITHOUT_VIDEO),
+]
 
 
 def with_rows(count: int) -> dict[str, object]:
@@ -626,3 +667,92 @@ def test_la_page_de_suppression_d_un_projet_nomme_ses_images(admin_client: Clien
 
     for image in portfolio.gallery.all():
         assert escape(f"{portfolio.title} · {image.caption}") in page
+
+
+def second_row(**fields: object) -> dict[str, object]:
+    """La galerie d'un projet neuf : la couverture, puis une image libre en paysage, à la seconde
+    place, dont `fields` remplacent ou ajoutent des champs."""
+    return {
+        **image_row(GALLERY, 0, position=1),
+        **image_row(GALLERY, 1, original=image_upload(size=LANDSCAPE), position=2, **fields),
+        **with_rows(2),
+    }
+
+
+@pytest.mark.django_db
+def test_le_selecteur_de_fichiers_de_la_video_et_des_sous_titres_propose_leurs_types(
+    admin_client: Client,
+) -> None:
+    """Un confort, comme pour l'original : le sélecteur du navigateur filtre sur ces types ; le
+    contenu reste seul juge."""
+    form = inline_group(
+        admin_client.get(reverse("admin:content_project_add")), GALLERY
+    ).formset.forms[0]
+
+    assert (
+        form.fields["video"].widget.attrs["accept"],
+        form.fields["captions"].widget.attrs["accept"],
+    ) == ("video/mp4", ".vtt,text/vtt")
+
+
+@pytest.mark.django_db
+def test_l_admin_enregistre_une_video_et_ses_sous_titres_hors_de_la_couverture(
+    admin_client: Client,
+) -> None:
+    """Sous les noms que l'auteur leur donne, aussi longs soient-ils : ils ne sont pas gardés
+    (`test_videos.py`)."""
+    long_name = "v" * 150
+    data = new_project_data(
+        admin_client,
+        **line(0, saved(technology(name="Django")), 1),
+        **second_row(
+            video=video_upload(name=f"{long_name}.mp4"),
+            captions=captions_upload(name=f"{long_name}.vtt"),
+        ),
+    )
+
+    response = admin_client.post(reverse("admin:content_project_add"), data)
+
+    assert response.status_code == 302
+    second = Project.objects.get().gallery.get(position=2)
+    assert (second.video.name or "").endswith("/video.mp4")
+    assert (second.captions.name or "").endswith("/captions.vtt")
+
+
+@pytest.mark.django_db
+def test_l_admin_refuse_une_video_a_la_place_de_la_couverture(admin_client: Client) -> None:
+    """La couverture reste une image (décision 7) : la première ligne refuse une vidéo, sous sa
+    ligne, avec le message du catalogue, et rien ne s'enregistre."""
+    data = new_project_data(
+        admin_client,
+        **line(0, saved(technology(name="Django")), 1),
+        **image_row(GALLERY, video=video_upload()),
+    )
+
+    response = admin_client.post(reverse("admin:content_project_add"), data)
+
+    assert response.status_code == 200
+    assert messages(inline_group(response, GALLERY).formset.forms[0]) == [
+        strings.GALLERY_COVER_VIDEO
+    ]
+    assert not Project.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [(fields, message) for _, fields, message in VIDEO_REFUSALS],
+    ids=[refusal for refusal, _, _ in VIDEO_REFUSALS],
+)
+def test_l_admin_refuse_une_video_ou_des_sous_titres_hors_de_leurs_regles(
+    admin_client: Client, fields: dict[str, object], message: str
+) -> None:
+    data = new_project_data(
+        admin_client, **line(0, saved(technology(name="Django")), 1), **second_row(**fields)
+    )
+
+    response = admin_client.post(reverse("admin:content_project_add"), data)
+
+    assert response.status_code == 200
+    assert messages(inline_group(response, GALLERY).formset.forms[1]) == [message]
+    assert not Project.objects.exists()

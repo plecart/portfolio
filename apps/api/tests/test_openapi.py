@@ -105,7 +105,7 @@ def test_le_corps_reel_valide_contre_le_schema_versionne(client: Client) -> None
     """Le corps HTTP réel valide contre le schéma de la réponse `200`, lu dans le fichier versionné
     par `jsonschema` (Draft 2020-12, celui d'OpenAPI 3.1) — indépendant de la sérialisation de
     django-ninja, qui ne prouverait que sa propre cohérence. Un corps complet : chaque liste et
-    chaque type de valeur y figure, une variante comprise."""
+    chaque type de valeur y figure, une variante et une vidéo comprises."""
     document = versioned()
     response = document["paths"][PROJECTS]["get"]["responses"]["200"]
     schema = {
@@ -118,6 +118,7 @@ def test_le_corps_reel_valide_contre_le_schema_versionne(client: Client) -> None
     body = listed(client)
 
     assert body[0]["gallery"][1]["variants"]
+    assert body[0]["gallery"][1]["video"]
     # Les formats (`date`) ne sont qu'annotations sans vérificateur (Draft 2020-12, « format »).
     # jsonschema ne publie pas `py.typed` : pyright ne voit pas la signature de `validate`.
     validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
