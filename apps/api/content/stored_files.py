@@ -69,7 +69,8 @@ def is_stored(file: FieldFile) -> bool:
     un champ vide.
 
     `_committed`, que `FieldFile` pose et que django-stubs n'annote pas, est faux pour un
-    téléversement.
+    téléversement. Ne vaut que pour un `FieldFile` : un objet qui n'a pas `_committed` y compte
+    pour stocké, quand `validate_svg` (`content/validators.py`) prend le défaut inverse.
     """
     committed: bool = getattr(file, "_committed", True)
     return bool(file) and committed
