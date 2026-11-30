@@ -315,14 +315,16 @@ def constraint_name(made: GalleryImage, rule: str) -> str:
     return f"content_{made._meta.model_name}_{rule}"
 
 
-def test_une_image_porte_son_original_ses_dimensions_sa_legende_son_etat_et_ses_variantes() -> None:
-    """Une seule définition des champs (critère du corps) : ceux de l'image, puis sa place dans la
-    galerie de son projet."""
+def test_une_image_porte_son_original_sa_video_sa_legende_son_etat_et_ses_variantes() -> None:
+    """Une seule définition des champs (critère du corps) : ceux de l'image — sa vidéo et ses
+    sous-titres compris (#291) —, puis sa place dans la galerie de son projet."""
     assert [field.name for field in GalleryImage._meta.concrete_fields] == [
         "id",
         "original",
         "width",
         "height",
+        "video",
+        "captions",
         "caption",
         "state",
         "variants",
@@ -521,19 +523,25 @@ def witness() -> Generator[CountingStorage]:
 
 
 @pytest.mark.django_db
-def test_enregistrer_une_image_sans_changer_son_fichier_n_ouvre_pas_l_original(
+def test_enregistrer_une_image_sans_changer_ses_fichiers_n_en_ouvre_aucun(
     portfolio: Project, image: ImageFactory, witness: CountingStorage
 ) -> None:
-    """Sur R2, chaque ouverture serait un téléchargement (décision 9). Le chemin de l'admin, pas à
-    pas : la ligne relue, validée, son fichier réaffecté tel quel — ce que fait le formulaire
-    (`construct_instance`) —, puis enregistrée."""
-    made = saved(image(portfolio))
+    """Sur R2, chaque ouverture serait un téléchargement (décision 9), d'une vidéo de 50 Mo
+    peut-être (#291). Le chemin de l'admin, pas à pas : la ligne relue, validée, ses fichiers
+    réaffectés tels quels — ce que fait le formulaire (`construct_instance`) —, puis enregistrée."""
+    files = {
+        field: default_storage.save(f"videos/{field}/{field}", ContentFile(b"stocke"))
+        for field in ("video", "captions")
+    }
+    made = saved(image(portfolio, **files))
     loaded = type(made).objects.get(pk=made.pk)
 
     loaded.refresh_from_db()
     loaded.caption = "Une autre légende."
     loaded.full_clean()
     loaded.original = loaded.original
+    loaded.video = loaded.video
+    loaded.captions = loaded.captions
     loaded.save()
     loaded.refresh_from_db()
 

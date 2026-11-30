@@ -21,7 +21,7 @@ from django.db import models, transaction
 from django.db.models.fields.files import ImageFieldFile, ImageFileDescriptor
 from PIL import Image, UnidentifiedImageError
 
-from content.stored_files import delete_after_commit
+from content.stored_files import UploadValidatedField, delete_after_commit, is_stored
 
 # Les décodeurs qu'ouvre Pillow, au nom de leur greffon : ceux des formats qu'accepte un original
 # — un `<img>` de l'admin les affiche, et le worker de #12 les convertit (décision 6).
@@ -109,14 +109,10 @@ class OriginalFile(ImageFieldFile):
     """L'original tel que le modèle le tient : un fichier téléversé, ou celui que le stockage
     garde déjà."""
 
-    # Posé par `FieldFile`, absent des annotations de django-stubs.
-    _committed: bool
-
     @property
     def stored(self) -> bool:
-        """Vrai si le stockage tient déjà ce fichier — faux pour un téléversement à enregistrer,
-        et pour une image sans fichier."""
-        return bool(self) and self._committed
+        """Vrai si le stockage tient déjà ce fichier (`is_stored`)."""
+        return is_stored(self)
 
     def save(self, name: str, content: File[Any], save: bool = True) -> None:
         """Enregistre `content` sous un nom engendré : `images/<identifiant aléatoire>/original.
@@ -163,7 +159,7 @@ class OriginalFormField(forms.FileField):
         return {**super().widget_attrs(widget), "accept": ACCEPTED_TYPES}
 
 
-class OriginalField(models.ImageField):
+class OriginalField(UploadValidatedField, models.ImageField):
     """Le champ de l'original d'une image : `ImageField`, nommé par ce module, et qui ne relit
     jamais un fichier stocké.
 
@@ -175,7 +171,8 @@ class OriginalField(models.ImageField):
     téléchargement. Django, lui, relit l'original stocké à chaque réaffectation du champ — et
     `full_clean()` en fait une, comme le formulaire de l'admin (`Model.clean_fields`,
     `ImageFileDescriptor.__set__`, qui force `update_dimension_fields`). Ici, un fichier stocké
-    garde ses colonnes, et ses validateurs ne s'appliquent qu'à un téléversement.
+    garde ses colonnes, et ses validateurs ne s'appliquent qu'à un téléversement
+    (`UploadValidatedField`).
     """
 
     attr_class = OriginalFile
@@ -208,12 +205,6 @@ class OriginalField(models.ImageField):
             "max_length": None,
         }
         return super().formfield(**{**defaults, **kwargs})
-
-    def run_validators(self, value: OriginalFile) -> None:
-        """Les validateurs du champ, sur un téléversement seulement : un fichier stocké a été validé
-        à son arrivée."""
-        if not value.stored:
-            super().run_validators(value)
 
     def update_dimension_fields(
         self, instance: models.Model, force: bool = False, *args: object, **kwargs: object

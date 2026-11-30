@@ -21,6 +21,7 @@ from django.db.models.lookups import LessThanOrEqual
 from content.images import OriginalField, delete_folder_after_commit, validate_original
 from content.stored_files import Removal, StoredFiles, delete_file_after_commit
 from content.validators import validate_svg
+from content.videos import CaptionsField, VideoField, validate_captions, validate_video
 
 if TYPE_CHECKING:
     from django.db.models.fields.related_descriptors import RelatedManager
@@ -497,6 +498,10 @@ class GalleryImage(StoredFiles):
     L'original que la ligne ne nomme plus — l'image supprimée, seule ou avec son projet, ou son
     original remplacé — sort du stockage avec son dossier, variantes comprises, une fois la
     transaction validée, jamais si elle est annulée (décision 10 ; `StoredFiles`).
+
+    Une image peut porter une vidéo, et ses sous-titres (#291) : elle en est l'aperçu, et suit
+    sans changement la chaîne des images — variantes, état, traitement. Une vidéo ou des
+    sous-titres que la ligne ne nomme plus sortent du stockage de même (`content/videos.py`).
     """
 
     original = OriginalField(
@@ -515,6 +520,9 @@ class GalleryImage(StoredFiles):
     height: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(
         strings.IMAGE_HEIGHT, editable=False
     )
+    # Facultatifs ; les sous-titres exigent la vidéo (`Meta`).
+    video = VideoField(strings.VIDEO, blank=True, validators=[validate_video])
+    captions = CaptionsField(strings.CAPTIONS, blank=True, validators=[validate_captions])
     # Bornée par une contrainte (`Meta`), comme le titre d'un projet : le refus porte un code
     # propre. Elle sert de texte alternatif (spec §4.4).
     caption: models.CharField[str, str] = models.CharField(strings.IMAGE_CAPTION)
@@ -539,10 +547,15 @@ class GalleryImage(StoredFiles):
         strings.GALLERY_IMAGE_POSITION
     )
 
-    # Le dossier entier : le worker range les variantes à côté de l'original, et peut y en écrire
-    # entre la lecture de la ligne et son écriture, que la ligne ne nomme pas
-    # (`delete_folder_after_commit`).
-    removals: ClassVar[Mapping[str, Removal]] = {"original": delete_folder_after_commit}
+    # Le dossier entier de l'original : le worker range les variantes à côté de lui, et peut y en
+    # écrire entre la lecture de la ligne et son écriture, que la ligne ne nomme pas
+    # (`delete_folder_after_commit`). Le fichier seul d'une vidéo ou de ses sous-titres : rien
+    # d'autre ne s'écrit dans son dossier.
+    removals: ClassVar[Mapping[str, Removal]] = {
+        "original": delete_folder_after_commit,
+        "video": delete_file_after_commit,
+        "captions": delete_file_after_commit,
+    }
 
     class Meta(StoredFiles.Meta):
         verbose_name = strings.GALLERY_IMAGE
@@ -583,6 +596,13 @@ class GalleryImage(StoredFiles):
                 name="content_galleryimage_variants_ready",
                 violation_error_code="image_variants_unready",
                 violation_error_message=strings.IMAGE_VARIANTS_UNREADY,
+            ),
+            # Des sous-titres seulement avec une vidéo : sans elle, ils n'accompagnent rien.
+            models.CheckConstraint(
+                condition=models.Q(captions="") | ~models.Q(video=""),
+                name="content_galleryimage_captions_need_video",
+                violation_error_code="captions_without_video",
+                violation_error_message=strings.CAPTIONS_WITHOUT_VIDEO,
             ),
         )
 

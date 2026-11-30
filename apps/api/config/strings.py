@@ -139,6 +139,19 @@ IMAGE_CAPTION_TOO_LONG = "La légende d’une image tient en 50 caractères au p
 IMAGE_STATE_UNKNOWN = "L’état d’une image est en attente, prêt ou échec."
 IMAGE_VARIANTS_UNREADY = "Seule une image prête porte des variantes."
 
+# Vidéo d'une image de galerie, dont l'image est l'aperçu, et ses sous-titres : champs
+VIDEO = "vidéo"
+CAPTIONS = "sous-titres"
+
+# Vidéo et sous-titres : refus ; ceux d'une borne l'écrivent — le catalogue ne peut pas importer
+# celles de `content/videos.py`, qui l'importe —, et `test_videos.py` les tient d'accord
+VIDEO_FORMAT_UNSUPPORTED = "La vidéo doit être un fichier MP4 (H.264, son AAC ou sans son)."
+VIDEO_TOO_LARGE = "La vidéo pèse 50 Mo au plus."
+VIDEO_TOO_LONG = "La vidéo dure 3 min au plus."
+CAPTIONS_FORMAT_UNSUPPORTED = "Les sous-titres doivent être un fichier WebVTT, en UTF-8."
+CAPTIONS_TOO_LARGE = "Les sous-titres pèsent 256 Ko au plus."
+CAPTIONS_WITHOUT_VIDEO = "Seule une vidéo porte des sous-titres."
+
 # Image de galerie : modèle et champ
 GALLERY_IMAGE = "image de galerie"
 GALLERY_IMAGES = "images de galerie"

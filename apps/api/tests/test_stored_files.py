@@ -20,6 +20,7 @@ from django.db.models.fields.files import FieldFile
 from factories import gallery_image, project, saved, svg_icon, technology
 from pytest_django import DjangoCaptureOnCommitCallbacks
 from test_tasks import Rollback
+from test_videos import captions_upload, video_upload
 
 # Chaque champ fichier du projet, recensé à chaque exécution parmi les champs de tous les modèles :
 # un champ ajouté entre de lui-même dans les tests qui le parcourent.
@@ -30,10 +31,13 @@ FILE_FIELDS = [
     if isinstance(field, models.FileField)
 ]
 
-# Une ligne enregistrée et valide de chaque modèle qui porte un fichier, faite par sa fabrique.
+# Une ligne enregistrée et valide de chaque modèle qui porte un fichier, faite par sa fabrique,
+# qui nomme chacun de ses fichiers — ceux qui sont facultatifs compris.
 ROWS: dict[type[models.Model], Callable[[], models.Model]] = {
     Technology: lambda: saved(technology()),
-    GalleryImage: lambda: saved(gallery_image(saved(project()))),
+    GalleryImage: lambda: saved(
+        gallery_image(saved(project()), video=video_upload(), captions=captions_upload())
+    ),
 }
 
 

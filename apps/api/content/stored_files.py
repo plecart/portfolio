@@ -13,6 +13,9 @@ Un nom qu'une autre ligne du même modèle porte encore dans le même champ rest
 deux lignes peuvent nommer un même fichier — un nom affecté au champ, une ligne copiée. Le
 stockage le rend rare sans l'exclure : un nom pris en rend un autre (`file_overwrite`,
 `config/storage.py`).
+
+Un champ peut aussi ne valider que le fichier qu'on téléverse, jamais celui que le stockage tient
+déjà (`UploadValidatedField`).
 """
 
 from collections.abc import Callable, Collection, Iterable, Mapping
@@ -21,7 +24,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from django.core.files.storage import Storage
 from django.db import models, transaction
-from django.db.models.fields.files import FieldFile
+from django.db.models.fields.files import FieldFile, FileField
 from django.db.models.signals import pre_delete
 
 if TYPE_CHECKING:
@@ -59,6 +62,17 @@ def delete_file_after_commit(storage: Storage, name: str) -> None:
         name: son nom de stockage.
     """
     delete_after_commit(storage, (name,))
+
+
+def is_stored(file: FieldFile) -> bool:
+    """Vrai si le stockage tient déjà `file` — faux pour un téléversement à enregistrer, et pour
+    un champ vide.
+
+    `_committed`, que `FieldFile` pose et que django-stubs n'annote pas, est faux pour un
+    téléversement.
+    """
+    committed: bool = getattr(file, "_committed", True)
+    return bool(file) and committed
 
 
 class StoredFiles(models.Model):
@@ -198,9 +212,7 @@ class StoredFiles(models.Model):
         if self._state.adding:
             return None
         file = self._file(field)
-        # `_committed`, posé par `FieldFile` : faux pour un téléversement à enregistrer — le concept
-        # d'`OriginalFile.stored` (`content/images.py`).
-        uploading = bool(file) and not getattr(file, "_committed", True)
+        uploading = bool(file) and not is_stored(file)
         known = self._stored_names.get(field)
         if not uploading and (known is None or file.name == known):
             return None
@@ -240,3 +252,14 @@ class StoredFiles(models.Model):
         for field in sender.removals:
             if name := row._file(field).name:
                 row._remove(field, name)
+
+
+class UploadValidatedField(FileField):
+    """Un champ fichier dont les validateurs ne jugent qu'un téléversement : un fichier stocké a
+    été validé à son arrivée, et sur R2 chaque lecture serait un téléchargement (brief de #9,
+    décision 9)."""
+
+    def run_validators(self, value: FieldFile) -> None:
+        """Les validateurs du champ, sur un téléversement seulement."""
+        if not is_stored(value):
+            super().run_validators(value)
