@@ -1,12 +1,12 @@
 """La vidéo d'une image de galerie, dont l'image est l'aperçu, et ses sous-titres (#291).
 
 La vidéo est gardée telle que déposée, sans réencodage : c'est le fichier que le visiteur lit
-(décision 3). Elle est reconnue à son contenu, jamais à son nom : un MP4 dont la piste vidéo est
-en H.264 et la piste son, s'il en a une, en AAC, de 50 Mo et 3 min au plus. Le contenu se lit par
-la bibliothèque standard, sans ffmpeg ni dépendance (brief de la PR #302) : les boîtes du fichier
-(ISO/IEC 14496-12) se parcourent par `seek`, sans le charger en mémoire, et chaque lecture est
-bornée par la boîte qui la contient et par le fichier — un fichier malformé est refusé, jamais lu
-au-delà de sa fin.
+(décision 3). Elle est reconnue à son contenu, jamais à son nom : un MP4 dont la piste vidéo est en
+H.264 et la piste son, s'il en a une, en AAC, de 50 Mo et 3 min au plus — fragmenté ou non, un
+enregistreur pouvant l'écrire en fragments. Le contenu se lit par la bibliothèque standard, sans
+ffmpeg ni dépendance (brief de la PR #302) : les boîtes du fichier (ISO/IEC 14496-12) se parcourent
+par `seek`, sans le charger en mémoire, et chaque lecture est bornée par la boîte qui la contient et
+par le fichier — un fichier malformé est refusé, jamais lu au-delà de sa fin.
 
 Les sous-titres, facultatifs (décision 5), sont un fichier WebVTT en UTF-8, de 256 Ko au plus
 (brief de la PR #302).
@@ -16,7 +16,8 @@ téléversement seulement (`MediaField`).
 """
 
 import struct
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
+from fractions import Fraction
 from typing import Any, ClassVar, NamedTuple, cast
 from uuid import uuid4
 
@@ -55,10 +56,25 @@ SAMPLE_ENTRY = 8
 # sur sa version.
 SOUND_FIELDS = SAMPLE_ENTRY + 20
 
-# L'échelle de temps et la durée du film dans `mvhd`, par version, après sa version et ses
-# drapeaux (`FULL_BOX`) : deux dates, puis l'échelle, puis la durée ; dates et durée sur 64 bits
-# en version 1.
+# Les champs qu'un en-tête porte après sa version et ses drapeaux (`FULL_BOX`), dans la disposition
+# de sa version. Dans `mvhd`, `tkhd` et `mdhd`, deux dates les précèdent, sur 64 bits en version 1 :
+# l'échelle de temps et la durée du film dans `mvhd`, celle-ci sur 64 bits en version 1 ;
+# l'identifiant de la piste dans `tkhd` ; l'échelle de temps de ses échantillons dans `mdhd`. Dans
+# `mehd`, la durée d'un film fragmenté, sur 64 bits en version 1.
 MOVIE_HEADER_LAYOUTS = {0: ">8xII", 1: ">16xIQ"}
+AFTER_DATES_LAYOUTS = {0: ">8xI", 1: ">16xI"}
+EXTENDED_HEADER_LAYOUTS = {0: ">I", 1: ">Q"}
+
+# Les champs facultatifs d'un fragment de piste, chacun par le drapeau qui l'annonce et sa taille en
+# octets. Dans `tfhd`, après l'identifiant de la piste : la base des données et l'index de la
+# description, puis la durée par défaut des échantillons. Dans `trun`, après le nombre des
+# échantillons : la position des données et les drapeaux du premier ; puis, pour chacun, sa durée,
+# sa taille, ses drapeaux et le décalage de sa composition.
+FRAGMENT_HEADER_FIELDS = {0x01: 8, 0x02: 4}
+DEFAULT_DURATION = 0x08
+RUN_FIELDS = {0x01: 4, 0x04: 4}
+SAMPLE_FIELDS = {0x100: 4, 0x200: 4, 0x400: 4, 0x800: 4}
+SAMPLE_DURATION = 0x100
 
 # La signature d'un fichier WebVTT, et ce qui peut la suivre (W3C WebVTT §4.1) : la fin du
 # fichier, une espace, une tabulation, un saut de ligne ou un retour chariot, ces trois-là par
@@ -80,10 +96,10 @@ def validate_video(file: File[Any]) -> None:
     """Refuse une vidéo de plus de 50 Mo, qui n'est pas un MP4 H.264 avec ou sans son AAC, ou de
     plus de 3 min.
 
-    Le poids d'abord : un fichier trop lourd n'est pas ouvert. Puis le format, enfin la durée
-    qu'annonce le film. Le fichier est ensuite rembobiné : `Storage.save`, qui suit la
-    validation, l'attend lisible depuis le début, comme l'original d'une image
-    (`original_extension`).
+    Le poids d'abord : un fichier trop lourd n'est pas ouvert. Puis le format, enfin la durée du
+    film, la plus longue de celles qu'il déclare (`movie_seconds`). Le fichier est ensuite
+    rembobiné : `Storage.save`, qui suit la validation, l'attend lisible depuis le début, comme
+    l'original d'une image (`original_extension`).
 
     Args:
         file: le fichier téléversé.
@@ -95,57 +111,63 @@ def validate_video(file: File[Any]) -> None:
     if file.size > MAX_VIDEO_SIZE:
         raise ValidationError(strings.VIDEO_TOO_LARGE, code="video_too_large")
     try:
-        duration, timescale = read_movie(file)
+        seconds = read_movie(file)
     finally:
         file.seek(0)
-    if duration > MAX_VIDEO_SECONDS * timescale:
+    if seconds > MAX_VIDEO_SECONDS:
         raise ValidationError(strings.VIDEO_TOO_LONG, code="video_too_long")
 
 
-def read_movie(file: File[Any]) -> tuple[int, int]:
-    """La durée du film de `file`, en unités de son échelle de temps, et cette échelle.
+def read_movie(file: File[Any]) -> Fraction:
+    """La durée du film de `file`, en secondes (`movie_seconds`).
 
     Chaque boîte du fichier est parcourue, pour qu'une boîte tronquée soit refusée même après le
-    film ; le film, `moov`, peut suivre les médias, `mdat`.
+    film ; le film, `moov`, peut suivre les médias, `mdat`, et les fragments d'un film fragmenté,
+    `moof`, le suivent.
 
     Raises:
         ValidationError: `video_format_unsupported`, pour un fichier qui ne commence pas par
-            `ftyp`, n'a pas un et un seul film, ou dont les pistes ne sont pas une piste vidéo
-            H.264 et au plus une piste son AAC.
+            `ftyp`, n'a pas un et un seul film, dont les pistes ne sont pas une piste vidéo H.264
+            et au plus une piste son AAC (`video_track`), ou qui ne déclare aucune durée.
     """
-    top = boxes(file, 0, file.size)
-    first = next(top, None)
+    top = list(boxes(file, 0, file.size))
     movies = [box for box in top if box.kind == b"moov"]
-    if first is None or first.kind != b"ftyp" or len(movies) != 1:
+    if not top or top[0].kind != b"ftyp" or len(movies) != 1:
         raise unsupported()
-    natures = track_natures(file, movies[0])
-    if natures.count(b"vide") != 1 or natures.count(b"soun") > 1:
+    video = video_track(file, movies[0])
+    fragments = [box for box in top if box.kind == b"moof"]
+    seconds = movie_seconds(file, movies[0], video, fragments)
+    if seconds == 0:
         raise unsupported()
-    return movie_duration(file, child(file, movies[0], b"mvhd"))
+    return seconds
 
 
-def track_natures(file: File[Any], movie: Box) -> list[bytes]:
-    """La nature de chaque piste du film (`hdlr`) : `vide`, `soun`, ou une autre — texte, code
-    temporel —, que la validation ne juge pas.
+def video_track(file: File[Any], movie: Box) -> Box:
+    """La piste vidéo du film, à côté d'au plus une piste son ; les pistes d'une autre nature
+    (`hdlr`) — texte, code temporel — ne sont pas jugées.
 
     Raises:
-        ValidationError: `video_format_unsupported`, pour une piste vidéo qui n'est pas en H.264
-            ou une piste son qui n'est pas en AAC.
+        ValidationError: `video_format_unsupported`, pour un film qui n'a pas une et une seule
+            piste vidéo, en H.264, ou qui a plus d'une piste son, ou une qui n'est pas en AAC.
     """
-    natures: list[bytes] = []
-    for track in boxes(file, movie.start, movie.end):
-        if track.kind != b"trak":
-            continue
+    videos: list[Box] = []
+    sounds = 0
+    for track in children(file, movie, b"trak"):
         media = child(file, track, b"mdia")
         handler = child(file, media, b"hdlr")
         # Après un champ réservé.
         nature = read(file, handler.start + FULL_BOX + 4, 4, handler.end)
-        if nature == b"vide" and sample_entry(file, media).kind not in H264:
-            raise unsupported()
-        if nature == b"soun" and not is_aac(file, sample_entry(file, media)):
-            raise unsupported()
-        natures.append(nature)
-    return natures
+        if nature == b"vide":
+            if sample_entry(file, media).kind not in H264:
+                raise unsupported()
+            videos.append(track)
+        elif nature == b"soun":
+            if not is_aac(file, sample_entry(file, media)):
+                raise unsupported()
+            sounds += 1
+    if len(videos) != 1 or sounds > 1:
+        raise unsupported()
+    return videos[0]
 
 
 def sample_entry(file: File[Any], media: Box) -> Box:
@@ -216,23 +238,144 @@ def descriptor(file: File[Any], position: int, end: int, tag: int) -> int:
     raise unsupported()
 
 
-def movie_duration(file: File[Any], header: Box) -> tuple[int, int]:
-    """La durée du film qu'annonce `mvhd`, en unités de son échelle de temps, et cette échelle.
+def movie_seconds(file: File[Any], movie: Box, video: Box, fragments: Iterable[Box]) -> Fraction:
+    """La durée du film en secondes : la plus longue de celles qu'il déclare. Son en-tête, `mvhd` ;
+    pour un film fragmenté (`mvex`), dont `mvhd` peut annoncer 0, aussi `mehd` s'il existe, et la
+    somme des durées des échantillons de sa piste vidéo dans ses fragments (`fragments_seconds`).
 
     Raises:
-        ValidationError: `video_format_unsupported`, pour une version autre que 0 ou 1, ou une
-            échelle nulle.
+        ValidationError: `video_format_unsupported`, pour un en-tête d'une version autre que 0 ou
+            1, ou une échelle de temps nulle.
     """
-    # ponytail: la durée du seul `mvhd` — un MP4 fragmenté peut y annoncer 0, la sienne vivant dans
-    # ses fragments ; lire `mvex`/`mehd` si un tel fichier doit tenir la borne des 3 min.
-    layout = MOVIE_HEADER_LAYOUTS.get(read(file, header.start, 1, header.end)[0])
+    timescale, duration = versioned(file, child(file, movie, b"mvhd"), MOVIE_HEADER_LAYOUTS)
+    durations = [as_seconds(duration, timescale)]
+    extends = next(children(file, movie, b"mvex"), None)
+    if extends is not None:
+        for header in children(file, extends, b"mehd"):
+            (duration,) = versioned(file, header, EXTENDED_HEADER_LAYOUTS)
+            durations.append(as_seconds(duration, timescale))
+        durations.append(fragments_seconds(file, extends, video, fragments))
+    return max(durations)
+
+
+def fragments_seconds(
+    file: File[Any], extends: Box, video: Box, fragments: Iterable[Box]
+) -> Fraction:
+    """La somme des durées des échantillons de la piste `video` dans `fragments`, en secondes.
+
+    La piste se reconnaît dans chaque fragment à son identifiant (`tkhd`). Chaque échantillon dure
+    ce que son `trun` annonce, sinon la durée par défaut de son fragment (`tfhd`), sinon celle de
+    sa piste (`trex`, dans `extends`) ; la somme se compte dans l'échelle de temps de la piste
+    (`mdhd`).
+
+    Raises:
+        ValidationError: `video_format_unsupported`, pour une piste vidéo à qui manque `tkhd`, `mdhd`
+            ou `trex`, un fragment de piste sans `tfhd`, ou des échantillons qui débordent de leur
+            `trun`.
+    """
+    (track_id,) = versioned(file, child(file, video, b"tkhd"), AFTER_DATES_LAYOUTS)
+    (timescale,) = versioned(file, child(file, video, b"mdia", b"mdhd"), AFTER_DATES_LAYOUTS)
+    default = track_default_duration(file, extends, track_id)
+    total = 0
+    for fragment in fragments:
+        for track in children(file, fragment, b"traf"):
+            owner, duration = fragment_header(file, child(file, track, b"tfhd"), default)
+            if owner == track_id:
+                total += sum(
+                    run_duration(file, run, duration) for run in children(file, track, b"trun")
+                )
+    return as_seconds(total, timescale)
+
+
+def track_default_duration(file: File[Any], extends: Box, track_id: int) -> int:
+    """La durée par défaut des échantillons de la piste `track_id`, dans son `trex`.
+
+    Raises:
+        ValidationError: `video_format_unsupported`, pour une piste sans `trex`.
+    """
+    for defaults in children(file, extends, b"trex"):
+        # Après la version et les drapeaux : l'identifiant de la piste, l'index de sa
+        # description, puis la durée.
+        fields = read(file, defaults.start + FULL_BOX, 12, defaults.end)
+        owner, _, duration = struct.unpack(">III", fields)
+        if owner == track_id:
+            return duration
+    raise unsupported()
+
+
+def fragment_header(file: File[Any], header: Box, default: int) -> tuple[int, int]:
+    """L'identifiant de la piste d'un fragment de piste (`tfhd`), et la durée par défaut de ses
+    échantillons : la sienne si ses drapeaux l'annoncent, `default` sinon."""
+    flags = box_flags(file, header)
+    position = header.start + FULL_BOX
+    (owner,) = struct.unpack(">I", read(file, position, 4, header.end))
+    if flags & DEFAULT_DURATION:
+        position += 4 + flagged_size(flags, FRAGMENT_HEADER_FIELDS)
+        (default,) = struct.unpack(">I", read(file, position, 4, header.end))
+    return owner, default
+
+
+def run_duration(file: File[Any], run: Box, default: int) -> int:
+    """La durée des échantillons d'un `trun` : la somme des leurs si ses drapeaux l'annoncent,
+    `default` chacun sinon.
+
+    Raises:
+        ValidationError: `video_format_unsupported`, pour des échantillons qui débordent de la
+            boîte.
+    """
+    flags = box_flags(file, run)
+    (count,) = struct.unpack(">I", read(file, run.start + FULL_BOX, 4, run.end))
+    position = run.start + FULL_BOX + 4 + flagged_size(flags, RUN_FIELDS)
+    size = flagged_size(flags, SAMPLE_FIELDS)
+    # Lus même quand leur durée est celle par défaut : un `trun` qui annonce plus d'échantillons
+    # qu'il n'en porte est refusé.
+    samples = read(file, position, count * size, run.end)
+    if not flags & SAMPLE_DURATION:
+        return count * default
+    # La durée ouvre les champs de chaque échantillon.
+    return sum(duration for (duration,) in struct.iter_unpack(f">I{size - 4}x", samples))
+
+
+def versioned(file: File[Any], header: Box, layouts: Mapping[int, str]) -> tuple[int, ...]:
+    """Les champs de l'en-tête `header` après sa version et ses drapeaux, lus dans la disposition
+    que `layouts` donne à sa version.
+
+    Raises:
+        ValidationError: `video_format_unsupported`, pour une version absente de `layouts`.
+    """
+    layout = layouts.get(read(file, header.start, 1, header.end)[0])
     if layout is None:
         raise unsupported()
-    fields = read(file, header.start + FULL_BOX, struct.calcsize(layout), header.end)
-    timescale, duration = struct.unpack(layout, fields)
+    return struct.unpack(
+        layout, read(file, header.start + FULL_BOX, struct.calcsize(layout), header.end)
+    )
+
+
+def box_flags(file: File[Any], box: Box) -> int:
+    """Les drapeaux d'une boîte pleine : les trois octets qui suivent sa version."""
+    return int.from_bytes(read(file, box.start + 1, FULL_BOX - 1, box.end), "big")
+
+
+def flagged_size(flags: int, fields: Mapping[int, int]) -> int:
+    """La taille en octets des champs que `flags` annoncent, parmi `fields` : chacun par son
+    drapeau et sa taille."""
+    return sum(size for flag, size in fields.items() if flags & flag)
+
+
+def as_seconds(duration: int, timescale: int) -> Fraction:
+    """`duration` unités d'une échelle de temps de `timescale` unités par seconde, en secondes.
+
+    Raises:
+        ValidationError: `video_format_unsupported`, pour une échelle nulle.
+    """
     if timescale == 0:
         raise unsupported()
-    return duration, timescale
+    return Fraction(duration, timescale)
+
+
+def children(file: File[Any], parent: Box, kind: bytes) -> Iterator[Box]:
+    """Les boîtes de type `kind` posées dans `parent`, dans l'ordre."""
+    return (box for box in boxes(file, parent.start, parent.end) if box.kind == kind)
 
 
 def child(file: File[Any], parent: Box, *path: bytes) -> Box:
@@ -244,9 +387,7 @@ def child(file: File[Any], parent: Box, *path: bytes) -> Box:
     """
     box = parent
     for kind in path:
-        found = next(
-            (inner for inner in boxes(file, box.start, box.end) if inner.kind == kind), None
-        )
+        found = next(children(file, box, kind), None)
         if found is None:
             raise unsupported()
         box = found

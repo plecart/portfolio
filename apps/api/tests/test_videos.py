@@ -9,6 +9,7 @@ MP4 valide.
 import codecs
 import re
 import struct
+from collections.abc import Callable
 from io import BytesIO
 
 import pytest
@@ -62,15 +63,19 @@ def movie_header(duration: int, timescale: int = TIMESCALE, version: int = 0) ->
     return box(b"mvhd", struct.pack(layout, version, 0, 0, timescale, duration), bytes(80))
 
 
-def track(handler: bytes, *entries: bytes) -> bytes:
-    """Une piste : sa nature (`hdlr`) et les descriptions de ses échantillons (`stsd`)."""
-    return media_track(box(b"hdlr", struct.pack(">II4s12x", 0, 0, handler), bytes(1)), *entries)
+def track(handler: bytes, *entries: bytes, header: bytes = b"", media_header: bytes = b"") -> bytes:
+    """Une piste : sa nature (`hdlr`) et les descriptions de ses échantillons (`stsd`). `header`
+    ouvre la piste et `media_header` son média : `tkhd` et `mdhd`, que seul un film fragmenté
+    lit."""
+    nature = box(b"hdlr", struct.pack(">II4s12x", 0, 0, handler), bytes(1))
+    return media_track(media_header + nature, *entries, header=header)
 
 
-def media_track(nature: bytes, *entries: bytes) -> bytes:
-    """Une piste dont `nature` tient lieu de `hdlr`, puis les descriptions de ses échantillons."""
+def media_track(nature: bytes, *entries: bytes, header: bytes = b"") -> bytes:
+    """Une piste ouverte par `header`, dont `nature` tient lieu de `hdlr`, puis les descriptions de
+    ses échantillons."""
     descriptions = box(b"stsd", struct.pack(">II", 0, len(entries)), *entries)
-    return box(b"trak", box(b"mdia", nature, box(b"minf", box(b"stbl", descriptions))))
+    return box(b"trak", header, box(b"mdia", nature, box(b"minf", box(b"stbl", descriptions))))
 
 
 def video_entry(codec: bytes = b"avc1") -> bytes:
@@ -101,7 +106,7 @@ def sound_entry(esds: bytes = stream(), version: int = 0, codec: bytes = b"mp4a"
 
 
 def movie(*tracks: bytes, header: bytes = movie_header(30 * TIMESCALE)) -> bytes:
-    """`moov` : l'en-tête du film, de 30 s par défaut, puis ses pistes."""
+    """`moov` : l'en-tête du film, de 30 s par défaut, puis ses pistes et ce qui les suit."""
     return box(b"moov", header, *tracks)
 
 
@@ -139,6 +144,116 @@ def of_size(head: bytes, size: int) -> bytes:
     return head + box(b"mdat", bytes(size - len(head) - 8))
 
 
+# Un film fragmenté (`mvex`, puis des `moof`) : l'identifiant de sa piste vidéo et de sa piste son,
+# et les unités de temps par seconde des images de sa piste vidéo — autres que celles du film, pour
+# qu'une durée lue dans la mauvaise échelle se voie —, et ses images par seconde, dont chacune dure
+# `FRAME`.
+VIDEO_ID, SOUND_ID = 1, 2
+MEDIA_TIMESCALE = 90_000
+FPS = 30
+FRAME = MEDIA_TIMESCALE // FPS
+
+# Un octet dont chaque bit est posé : un champ que la validation saute en porte, qu'elle prendrait
+# sinon pour une durée démesurée.
+ONES = bytes([0xFF])
+
+
+def dated(kind: bytes, value: int, version: int = 0) -> bytes:
+    """`tkhd` ou `mdhd` : ses dates, nulles, sur 32 bits en version 0 et sur 64 en version 1, puis
+    `value` — l'identifiant de la piste, ou l'échelle de temps de ses échantillons."""
+    layout = ">B3xQQI" if version == 1 else ">B3xIII"
+    return box(kind, struct.pack(layout, version, 0, 0, value))
+
+
+def fragmented_video(
+    track_id: int | None = VIDEO_ID, timescale: int | None = MEDIA_TIMESCALE, version: int = 0
+) -> bytes:
+    """La piste vidéo d'un film fragmenté : son identifiant (`tkhd`) et l'échelle de temps de ses
+    images (`mdhd`), en `version` ; l'une ou l'autre boîte absente quand sa valeur est `None`."""
+    return track(
+        b"vide",
+        video_entry(),
+        header=b"" if track_id is None else dated(b"tkhd", track_id, version),
+        media_header=b"" if timescale is None else dated(b"mdhd", timescale, version),
+    )
+
+
+def extended_header(duration: int, version: int = 0) -> bytes:
+    """`mehd` : la durée du film fragmenté en unités de l'échelle du film, sur 32 bits en
+    version 0 et sur 64 en version 1."""
+    return box(b"mehd", struct.pack(">B3xQ" if version == 1 else ">B3xI", version, duration))
+
+
+def track_defaults(track_id: int, duration: int) -> bytes:
+    """`trex` : l'identifiant d'une piste, l'index de sa description, puis la durée, la taille et
+    les drapeaux par défaut de ses échantillons."""
+    return box(b"trex", struct.pack(">IIIIII", 0, track_id, 1, duration, 0, 0))
+
+
+def extensions(*headers: bytes, default: int = 0) -> bytes:
+    """`mvex` : `headers` — `mehd` —, puis les valeurs par défaut de chaque piste, celles de la
+    piste son d'abord, d'une durée de 1 ; `default` est la durée par défaut d'une image."""
+    return box(b"mvex", *headers, track_defaults(SOUND_ID, 1), track_defaults(VIDEO_ID, default))
+
+
+def run(*durations: int, frames: int = 0) -> bytes:
+    """`trun` : des images, chacune avec sa durée — drapeau 0x100 —, ou `frames` images à la durée
+    par défaut."""
+    if not durations:
+        return box(b"trun", struct.pack(">II", 0, frames))
+    samples = struct.pack(f">{len(durations)}I", *durations)
+    return box(b"trun", struct.pack(">II", 0x100, len(durations)), samples)
+
+
+def fragment(*runs: bytes, default: int | None = None) -> bytes:
+    """`moof` : la piste vidéo, ses images en `runs` et, si `default` est donné, leur durée par
+    défaut (`tfhd`, drapeau 0x08) ; puis la piste son, d'une seconde, qu'une durée de la piste
+    vidéo ne compte pas."""
+    defaults = b"" if default is None else struct.pack(">I", default)
+    header = box(b"tfhd", struct.pack(">II", 0 if default is None else 0x08, VIDEO_ID), defaults)
+    sound = box(b"traf", box(b"tfhd", struct.pack(">II", 0, SOUND_ID)), run(MEDIA_TIMESCALE))
+    return box(b"moof", box(b"traf", header, *runs), sound)
+
+
+def fragmented(
+    *fragments: bytes,
+    header: bytes = movie_header(0),
+    extends: bytes = extensions(),
+    video: bytes = fragmented_video(),
+) -> bytes:
+    """Un MP4 fragmenté : `mvhd` à 0 par défaut, comme l'écrit un enregistreur ; sa piste vidéo, son
+    son et `mvex` ; puis `fragments`, chacun suivi de son média."""
+    media = b"".join(part + MEDIA for part in fragments)
+    return FILE_TYPE + movie(video, SOUND, extends, header=header) + media
+
+
+# Un fragment de 30 s, d'une image ; et `mvex` qui annonce un film de 30 s (`mehd`), pour qu'un
+# fragment illisible ne laisse pas le film sans durée.
+HALF_MINUTE = fragment(run(30 * MEDIA_TIMESCALE))
+HALF_MINUTE_FILM = extensions(extended_header(30 * TIMESCALE))
+
+# Un fragment de 30 s dont `tfhd` et `trun` portent chacun de leurs champs facultatifs : la base des
+# données et l'index de la description (`tfhd`, drapeaux 0x01 et 0x02), avant la durée par défaut
+# (0x08) ; la position des données et les drapeaux de la première image (`trun`, 0x01 et 0x04) ; la
+# taille, les drapeaux et le décalage de composition de chaque image (0x200, 0x400 et 0x800), après
+# sa durée (0x100). 15 s d'images à la durée par défaut, puis deux images de 7,5 s : la seconde ne
+# se lit juste que si les champs de la première sont tous sautés.
+WITH_OPTIONAL_FIELDS = box(
+    b"moof",
+    box(
+        b"traf",
+        box(b"tfhd", struct.pack(">II", 0x0B, VIDEO_ID), ONES * 12, struct.pack(">I", FRAME)),
+        box(b"trun", struct.pack(">II", 0x05, 15 * FPS), ONES * 8),
+        box(
+            b"trun",
+            struct.pack(">II", 0xF05, 2),
+            ONES * 8,
+            (struct.pack(">I", 15 * MEDIA_TIMESCALE // 2) + ONES * 12) * 2,
+        ),
+    ),
+)
+
+
 # Ce qu'une vidéo accepte : la décision 3, et les formes d'un MP4 qu'elle ne refuse pas.
 ACCEPTED_VIDEOS = [
     ("H.264 et son AAC, 10 Mo", video_upload(of_size(FILE_TYPE + movie(VIDEO, SOUND), 10 * MB))),
@@ -161,6 +276,14 @@ ACCEPTED_VIDEOS = [
         "descripteur ES à champs facultatifs",
         with_sound(sound_entry(stream(header=struct.pack(">HBHB3sH", 1, 0xE0, 2, 3, b"url", 4)))),
     ),
+    # Un enregistreur peut écrire un MP4 fragmenté : `mvhd` y annonce 0, et la durée vit dans ses
+    # fragments.
+    ("fragmenté de 30 s", video_upload(fragmented(HALF_MINUTE))),
+    (
+        "fragmenté, pistes sur 64 bits",
+        video_upload(fragmented(HALF_MINUTE, video=fragmented_video(version=1))),
+    ),
+    ("fragments à champs facultatifs", video_upload(fragmented(WITH_OPTIONAL_FIELDS))),
 ]
 
 # Les formes d'un fichier qui n'est pas un MP4 lisible, H.264 et AAC ou sans son : c'est le
@@ -184,6 +307,60 @@ NOT_ACCEPTED_VIDEOS = [
         video_upload(FILE_TYPE + movie(VIDEO, header=movie_header(1, version=2))),
     ),
     ("échelle de temps nulle", video_upload(FILE_TYPE + movie(VIDEO, header=movie_header(1, 0)))),
+    ("film sans durée", video_upload(FILE_TYPE + movie(VIDEO, header=movie_header(0)) + MEDIA)),
+    ("film fragmenté sans durée", video_upload(fragmented())),
+    (
+        "piste vidéo fragmentée sans tkhd",
+        video_upload(
+            fragmented(HALF_MINUTE, extends=HALF_MINUTE_FILM, video=fragmented_video(None))
+        ),
+    ),
+    (
+        "piste vidéo fragmentée sans mdhd",
+        video_upload(
+            fragmented(
+                HALF_MINUTE, extends=HALF_MINUTE_FILM, video=fragmented_video(timescale=None)
+            )
+        ),
+    ),
+    (
+        "échelle de temps des images nulle",
+        video_upload(
+            fragmented(HALF_MINUTE, extends=HALF_MINUTE_FILM, video=fragmented_video(timescale=0))
+        ),
+    ),
+    (
+        "sans valeurs par défaut de la piste vidéo",
+        video_upload(
+            fragmented(
+                HALF_MINUTE,
+                extends=box(b"mvex", extended_header(30 * TIMESCALE), track_defaults(SOUND_ID, 1)),
+            )
+        ),
+    ),
+    (
+        "fragment sans tfhd",
+        video_upload(fragmented(box(b"moof", box(b"traf", run(FRAME))), extends=HALF_MINUTE_FILM)),
+    ),
+    (
+        "images qui débordent de leur trun",
+        video_upload(
+            fragmented(
+                fragment(box(b"trun", struct.pack(">III", 0x100, 2, FRAME))),
+                extends=HALF_MINUTE_FILM,
+            )
+        ),
+    ),
+    # Leur taille seule écrite (drapeau 0x200), leur durée celle par défaut.
+    (
+        "images à durée par défaut qui débordent de leur trun",
+        video_upload(
+            fragmented(
+                fragment(box(b"trun", struct.pack(">III", 0x200, 2, 0)), default=FRAME),
+                extends=HALF_MINUTE_FILM,
+            )
+        ),
+    ),
     ("sans piste vidéo", video_upload(FILE_TYPE + movie(SOUND))),
     ("deux pistes vidéo", video_upload(FILE_TYPE + movie(VIDEO, VIDEO))),
     ("deux pistes son", video_upload(FILE_TYPE + movie(VIDEO, SOUND, SOUND))),
@@ -277,20 +454,88 @@ def test_une_video_de_plus_de_50_mo_est_refusee(content: bytes) -> None:
     )
 
 
-@pytest.mark.parametrize("version", [0, 1], ids=["sur 32 bits", "sur 64 bits"])
-def test_une_video_de_3_min_est_acceptee(version: int) -> None:
-    header = movie_header(MAX_SECONDS * TIMESCALE, version=version)
+# 3 min dans l'échelle du film ; le quart de 3 min dans celle des images, et le nombre d'images
+# d'une minute et demie.
+LIMIT = MAX_SECONDS * TIMESCALE
+QUARTER = MAX_SECONDS * MEDIA_TIMESCALE // 4
+HALF_FRAMES = MAX_SECONDS * FPS // 2
 
-    validate_video(video_upload(FILE_TYPE + movie(VIDEO, header=header) + MEDIA))
+# Les voies par lesquelles un film déclare sa durée que la validation lit, celles que recense le
+# constat I1 de la passe 1 de la PR #302 : son en-tête `mvhd`, et pour un film fragmenté `mehd` et la
+# somme des durées des images de ses fragments — chacune la sienne, ou celle par défaut de son
+# fragment (`tfhd`) ou de sa piste (`trex`) —, chaque en-tête dans ses deux versions. Chaque forme déclare 3 min par une voie, plus
+# `beyond` : le plus petit pas qu'elle sache écrire, une unité de son échelle de temps ou une image.
+# Les autres voies d'un film fragmenté y déclarent moins, pour que seule la plus longue compte.
+DECLARED_DURATIONS: list[tuple[str, Callable[[int], bytes]]] = [
+    ("mvhd", lambda beyond: FILE_TYPE + movie(VIDEO, header=movie_header(LIMIT + beyond)) + MEDIA),
+    (
+        "mvhd sur 64 bits",
+        lambda beyond: (
+            FILE_TYPE + movie(VIDEO, header=movie_header(LIMIT + beyond, version=1)) + MEDIA
+        ),
+    ),
+    (
+        "mvhd d'un film fragmenté",
+        lambda beyond: fragmented(
+            HALF_MINUTE, header=movie_header(LIMIT + beyond), extends=HALF_MINUTE_FILM
+        ),
+    ),
+    (
+        "mehd",
+        lambda beyond: fragmented(HALF_MINUTE, extends=extensions(extended_header(LIMIT + beyond))),
+    ),
+    (
+        "mehd sur 64 bits",
+        lambda beyond: fragmented(
+            HALF_MINUTE, extends=extensions(extended_header(LIMIT + beyond, version=1))
+        ),
+    ),
+    (
+        "durée de chaque image",
+        lambda beyond: fragmented(
+            fragment(run(QUARTER, QUARTER), run(QUARTER), default=1),
+            fragment(run(QUARTER + beyond), default=1),
+            extends=HALF_MINUTE_FILM,
+        ),
+    ),
+    (
+        "durée par défaut du fragment",
+        lambda beyond: fragmented(
+            fragment(run(frames=HALF_FRAMES), default=FRAME),
+            fragment(run(frames=HALF_FRAMES + beyond), default=FRAME),
+            extends=extensions(default=1),
+        ),
+    ),
+    (
+        "durée par défaut de la piste",
+        lambda beyond: fragmented(
+            fragment(run(frames=HALF_FRAMES)),
+            fragment(run(frames=HALF_FRAMES + beyond)),
+            extends=extensions(default=FRAME),
+        ),
+    ),
+]
 
 
-@pytest.mark.parametrize("version", [0, 1], ids=["sur 32 bits", "sur 64 bits"])
-def test_une_video_de_plus_de_3_min_est_refusee(version: int) -> None:
-    """Un millième de seconde au-delà de la borne suffit."""
-    header = movie_header(MAX_SECONDS * TIMESCALE + 1, version=version)
+@pytest.mark.parametrize(
+    "declared",
+    [declared for _, declared in DECLARED_DURATIONS],
+    ids=[way for way, _ in DECLARED_DURATIONS],
+)
+def test_une_video_de_3_min_est_acceptee(declared: Callable[[int], bytes]) -> None:
+    validate_video(video_upload(declared(0)))
 
+
+@pytest.mark.parametrize(
+    "declared",
+    [declared for _, declared in DECLARED_DURATIONS],
+    ids=[way for way, _ in DECLARED_DURATIONS],
+)
+def test_une_video_de_plus_de_3_min_est_refusee(declared: Callable[[int], bytes]) -> None:
+    """Le plus petit pas au-delà de la borne suffit, quelle que soit la voie qui déclare la durée
+    (`DECLARED_DURATIONS`) : la plus longue est retenue."""
     with pytest.raises(ValidationError) as refusal:
-        validate_video(video_upload(FILE_TYPE + movie(VIDEO, header=header) + MEDIA))
+        validate_video(video_upload(declared(1)))
 
     assert (refusal.value.code, refusal.value.message) == (
         "video_too_long",
