@@ -136,10 +136,10 @@ class ProjectTechnologyInline(SortableInline[ProjectTechnology, Project]):
 
 class GalleryFormSet(SortableFormSet[GalleryImage, Project]):
     """Les images d'un projet : une au moins, brouillon compris, et la première — la couverture —
-    carrée, d'au moins `COVER_MIN_SIDE` px de côté (brief de #9, décisions 2, 4 et 8). Ces règles
-    lisent les images ensemble : la base ne peut pas les porter, le formulaire les tient, comme
-    « au moins une technologie ». Le message par défaut de Django pour le minimum parle de
-    formulaires."""
+    sans vidéo, carrée, d'au moins `COVER_MIN_SIDE` px de côté (brief de #9, décisions 2, 4 et 8 ;
+    #291, décision 7). Ces règles lisent les images ensemble : la base ne peut pas les porter, le
+    formulaire les tient, comme « au moins une technologie ». Le message par défaut de Django pour
+    le minimum parle de formulaires."""
 
     default_error_messages: ClassVar[dict[str, StrOrPromise]] = {
         "too_few_forms": strings.PROJECT_IMAGES_MISSING
@@ -148,12 +148,12 @@ class GalleryFormSet(SortableFormSet[GalleryImage, Project]):
     def clean(self) -> None:
         """Les règles de `SortableFormSet`, puis la couverture : la première des images gardées,
         dans l'ordre que l'enregistrement donne à la galerie (`_rank`), refusée sous sa ligne si
-        elle n'est pas carrée, ou si son petit côté fait moins de `COVER_MIN_SIDE` px. Elle est
-        jugée à chaque enregistrement du projet, son fichier changé ou non : une couverture
-        enregistrée sous une borne plus basse est refusée, sans tolérance (brief de #242,
-        décision 2). Une ligne déjà refusée n'est pas jugée une seconde fois : ses dimensions ne
-        décrivent rien d'admis. Une image glissée en tête devient la couverture, et en reçoit les
-        règles."""
+        elle porte une vidéo, n'est pas carrée, ou si son petit côté fait moins de
+        `COVER_MIN_SIDE` px. Elle est jugée à chaque enregistrement du projet, son fichier changé
+        ou non : une couverture enregistrée sous une borne plus basse est refusée, sans tolérance
+        (brief de #242, décision 2). Une ligne déjà refusée n'est pas jugée une seconde fois : ses
+        dimensions ne décrivent rien d'admis. Une image glissée en tête devient la couverture, et
+        en reçoit les règles."""
         super().clean()
         kept = self.kept_forms()
         if not kept:
@@ -165,6 +165,8 @@ class GalleryFormSet(SortableFormSet[GalleryImage, Project]):
         cover = min(kept, key=self._rank)
         if cover.errors:
             return
+        if cover.instance.video:
+            cover.add_error(None, strings.GALLERY_COVER_VIDEO)
         width, height = cover.instance.width, cover.instance.height
         if width != height:
             cover.add_error(None, strings.GALLERY_COVER_NOT_SQUARE)
@@ -186,7 +188,8 @@ class GalleryInline(SortableInline[GalleryImage, Project]):
     l'ordre de saisie. Une ligne d'aide, au-dessus, dit ce qui montre la couverture (#289).
 
     Chaque image enregistrée montre son aperçu, et son état en texte, sous son libellé : seul le
-    worker de #12 le fait avancer (décision 5).
+    worker de #12 le fait avancer (décision 5). Une image peut porter une vidéo et ses sous-titres,
+    à côté de son original, qui en est l'aperçu — jamais la couverture (#291).
     """
 
     # La feuille des aperçus ; le script et la feuille des lignes ordonnables viennent de
@@ -196,7 +199,7 @@ class GalleryInline(SortableInline[GalleryImage, Project]):
 
     model = GalleryImage
     formset = GalleryFormSet
-    fields = ("move", "preview", "original", "caption", "state", "position")
+    fields = ("move", "preview", "original", "video", "captions", "caption", "state", "position")
     readonly_fields = ("move", "preview", "state")
     verbose_name_plural = strings.GALLERY_HEADING
     # La ligne d'aide, que le gabarit pose au-dessus du tableau de Django : un attribut à nous, que

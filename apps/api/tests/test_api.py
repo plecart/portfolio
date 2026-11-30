@@ -25,6 +25,7 @@ from factories import gallery_image, project, saved, section, technology
 from pytest_django import DjangoCaptureOnCommitCallbacks
 from test_django_project import run_python
 from test_markdown_preview import importers
+from test_videos import captions_upload, video_upload
 
 PROJECTS = "/api/projets"
 
@@ -77,10 +78,19 @@ def complete_project(slug: str, employed: Technology) -> Project:
 
 
 def project_with_variant(slug: str) -> None:
-    """Un projet complet de slug `slug` dont la galerie porte aussi une image prête et sa
-    variante : chaque clé du contrat figure dans le corps."""
+    """Un projet complet de slug `slug` dont la galerie porte aussi une image prête, sa variante,
+    sa vidéo et ses sous-titres : chaque clé du contrat figure dans le corps."""
     published = complete_project(slug, saved(technology()))
-    saved(gallery_image(published, position=2, state=ProcessingState.READY, variants=[VARIANT]))
+    saved(
+        gallery_image(
+            published,
+            position=2,
+            state=ProcessingState.READY,
+            variants=[VARIANT],
+            video=video_upload(),
+            captions=captions_upload(),
+        )
+    )
 
 
 def keys(value: object) -> Iterator[str]:
@@ -142,6 +152,7 @@ def test_la_liste_rend_un_projet_publie_dans_le_contrat(client: Client) -> None:
             "height": COVER_MIN_SIDE,
             "state": "pending",
             "variants": [],
+            "video": None,
         },
         {
             "caption": "Le détail.",
@@ -151,6 +162,7 @@ def test_la_liste_rend_un_projet_publie_dans_le_contrat(client: Client) -> None:
             "variants": [
                 {"url": "http://testserver/media/images/x/800.webp", "width": 800, "height": 800}
             ],
+            "video": None,
         },
     ]
     assert listed_project == {
@@ -184,6 +196,33 @@ def test_une_adresse_que_le_stockage_rend_absolue_reste_telle_quelle(client: Cli
     assert listed_project["gallery"][1]["variants"][0]["url"] == (
         "https://media.test/images/x/800.webp"
     )
+    video = listed_project["gallery"][1]["video"]
+    assert video["url"].startswith("https://media.test/videos/")
+    assert video["captions"].startswith("https://media.test/videos/")
+
+
+@pytest.mark.django_db
+def test_une_video_est_servie_par_l_adresse_de_son_fichier_et_de_ses_sous_titres(
+    client: Client,
+) -> None:
+    """La vidéo d'une image, `null` pour une image qui n'en porte pas ; ses sous-titres, `null`
+    sans eux ; chaque fichier par son adresse absolue (#291). Son aperçu est l'image, servie en
+    variantes : le contrat n'en dit pas plus."""
+    published = saved(project(published=True))
+    saved(gallery_image(published))
+    titled = saved(
+        gallery_image(published, position=2, video=video_upload(), captions=captions_upload())
+    )
+    silent = saved(gallery_image(published, position=3, video=video_upload()))
+
+    [listed_project] = listed(client)
+
+    media = "http://testserver/media/"
+    assert [image["video"] for image in listed_project["gallery"]] == [
+        None,
+        {"url": f"{media}{titled.video.name}", "captions": f"{media}{titled.captions.name}"},
+        {"url": f"{media}{silent.video.name}", "captions": None},
+    ]
 
 
 @pytest.mark.django_db

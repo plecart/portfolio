@@ -81,8 +81,8 @@ Supprimer le projet supprime sa galerie. L'écran Projet la saisit dans un table
 technologies, où l'auteur ajoute, retire et ordonne les images par glisser-déposer avant
 d'enregistrer une fois ; une ligne neuve laissée vide n'enregistre rien, et un projet sans image
 est refusé, brouillon compris. Il montre l'aperçu de chaque original enregistré et son état, qui
-ne s'y modifie pas. Une image peut porter une vidéo, dont elle est l'aperçu, et ses sous-titres
-(#291).
+ne s'y modifie pas. Une image peut porter une vidéo, dont elle est l'aperçu, et ses sous-titres,
+sauf la première, la couverture (#291).
 
 | Terme | Identifiant | Règle |
 |---|---|---|
@@ -112,6 +112,7 @@ la couverture, et lui en applique les règles.
 | Terme | Identifiant | Règle |
 |---|---|---|
 | forme | `width`, `height` | carrée — largeur égale à la hauteur —, 2400 px de côté au moins ; l'écran Projet la tient, la base ne le peut pas |
+| vidéo | `video` | jamais : l'écran Projet refuse une vidéo en première position (#291) |
 
 ## API publique
 
@@ -126,8 +127,9 @@ est le schéma `apps/api/openapi.json`, régénéré par `make openapi` ; le fro
 |---|---|---|
 | projet | `ProjectOut` | `slug`, `title`, `summary`, `description` (Markdown brut), `kind`, `status`, `started_on`, `finished_on` (`null` tant que le projet est en cours), `client`, `repository_url`, `demo_url` (chaîne vide quand absent, comme stocké), `showcase`, `position`, puis ses trois listes ; les projets sont triés par position, puis dans l'ordre de saisie à position égale |
 | technologie | `TechnologyOut` | `name`, `kind`, `icon` — l'adresse de l'icône SVG, jamais le SVG lui-même ; dans l'ordre de l'admin |
-| image | `GalleryImageOut` | `caption`, `width`, `height`, `state`, `variants` ; dans l'ordre de l'admin ; une image en attente ou en échec figure avec son état et sans variante |
+| image | `GalleryImageOut` | `caption`, `width`, `height`, `state`, `variants`, `video` ; dans l'ordre de l'admin ; une image en attente ou en échec figure avec son état et sans variante |
 | variante | `VariantOut` | `url`, `width`, `height` — l'adresse à la place du nom de stockage |
+| vidéo | `VideoOut` | `url`, `captions` — l'adresse du MP4 et celle des sous-titres, `null` sans eux ; `video` vaut `null` pour une image qui n'en porte pas, et l'image d'une vidéo en est l'aperçu, servi par ses variantes |
 | section | `SectionOut` | `title`, `anchor`, `body` (Markdown brut) ; dans l'ordre de l'admin |
 | couverture | `gallery[0]` | aucune clé à part : c'est la première image de la galerie |
 | adresse | — | chaque fichier par son adresse absolue : celle du stockage, complétée du schéma et de l'hôte de la requête quand elle est relative (disque en développement) |

@@ -158,11 +158,12 @@ GALLERY_IMAGES = "images de galerie"
 GALLERY_IMAGE_POSITION = "position"
 
 # Image de galerie : le titre de leur tableau dans l'écran Projet, et la ligne d'aide au-dessus,
-# sur la couverture et ce qui la montre (#289)
+# sur la couverture et ce qui la montre (#289), et sur la vidéo que portent les autres (#291)
 GALLERY_HEADING = "Galerie"
 GALLERY_COVER_HELP = (
     "La première image est la couverture : la photo de la carte et l’aperçu de lien. "
-    "La fiche ne la montre que si le projet n’a pas d’autre image."
+    "La fiche ne la montre que si le projet n’a pas d’autre image. "
+    "Les autres peuvent porter une vidéo, dont elles sont l’aperçu."
 )
 
 # Image de galerie : refus de la première, la couverture ; le second écrit `COVER_MIN_SIDE`
@@ -174,6 +175,7 @@ GALLERY_COVER_NOT_SQUARE = (
 GALLERY_COVER_TOO_SMALL = (
     "La première image est la couverture : elle mesure au moins 2400 px de côté."
 )
+GALLERY_COVER_VIDEO = "La première image est la couverture : elle ne porte pas de vidéo."
 
 # Aperçu Markdown de l'admin, sous la description d'un projet et le corps d'une section : sa
 # légende, et ce qu'il montre quand il ne peut pas se rafraîchir

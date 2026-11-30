@@ -9,7 +9,8 @@ le front calcule le reste — libellés, technologies de carte.
 Ce qui n'est pas exposé l'est par omission, champ par champ : `published` (toujours vrai ici), les
 horodatages, l'`id`, la `position` d'une ligne de liste — technologie, image, section — (l'ordre
 est celui de la liste), `Technology.website` (glossaire) et `GalleryImage.original` (le site sert
-les variantes). La couverture n'a pas de clé : c'est `gallery[0]` (décision 3).
+les variantes, l'aperçu d'une vidéo compris). La couverture n'a pas de clé : c'est `gallery[0]`
+(décision 3).
 
 Un résolveur qui déclare `context` reçoit la requête dans le contexte de validation que
 django-ninja passe à pydantic (`context["request"]`, « What's new in Django Ninja 1.0 ») : c'est
@@ -87,15 +88,28 @@ class VariantOut(Schema):
     height: int
 
 
+class VideoOut(Schema):
+    """La vidéo d'une image : l'adresse du MP4, et celle de ses sous-titres WebVTT, `null` sans
+    sous-titres (#291)."""
+
+    url: str
+    captions: str | None
+
+
 class GalleryImageOut(Schema):
     """Une image de la galerie. Une image en attente ou en échec est exposée avec son état et
-    sans variante (décision 4) : le front décide ce qu'il dessine."""
+    sans variante (décision 4) : le front décide ce qu'il dessine.
+
+    `video` vaut `null` pour une image qui n'en porte pas ; l'image d'une vidéo en est l'aperçu,
+    servi par ses variantes (#291).
+    """
 
     caption: str
     width: int
     height: int
     state: ProcessingState
     variants: list[VariantOut]
+    video: VideoOut | None
 
     @staticmethod
     def resolve_variants(image: GalleryImage, context: dict[str, Any]) -> list[VariantOut]:
@@ -107,6 +121,13 @@ class GalleryImageOut(Schema):
             )
             for variant in image.variants
         ]
+
+    @staticmethod
+    def resolve_video(image: GalleryImage, context: dict[str, Any]) -> VideoOut | None:
+        if not image.video:
+            return None
+        captions = absolute_url(context, image.captions.url) if image.captions else None
+        return VideoOut(url=absolute_url(context, image.video.url), captions=captions)
 
 
 class SectionOut(Schema):

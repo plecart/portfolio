@@ -317,6 +317,7 @@ describe('la couverture de la carte', () => {
     height: 1600,
     state,
     variants: widths.map((width) => ({ url: `${FILES_ORIGIN}/${width}.webp`, width, height: width })),
+    video: null,
   })
 
   test('décrit chaque variante de la première image, en largeurs', () => {
