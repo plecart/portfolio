@@ -21,7 +21,14 @@ import {
   visibleSections,
 } from '../src/project/project.ts'
 import { cardTechnologies } from '../src/table/cards.ts'
-import { buildImage, buildProject, buildTechnology, FILES_ORIGIN, ONGOING } from '../e2e/projects.ts'
+import {
+  buildImage,
+  buildProject,
+  buildTechnology,
+  buildVideo,
+  FILES_ORIGIN,
+  ONGOING,
+} from '../e2e/projects.ts'
 
 type GalleryImage = components['schemas']['GalleryImageOut']
 type Section = components['schemas']['SectionOut']
@@ -180,17 +187,36 @@ const failed = (caption: string) => buildImage('projet', caption, 'failed')
 const shownCaptions = (gallery: GalleryImage[]) =>
   shownImages(gallery).images.map(({ caption }) => caption)
 
-test('une image montrée donne sa légende et ses sources, en largeurs', () => {
+/** Les sources des variantes des scénarios, celles d'une image comme celles de l'aperçu d'une vidéo. */
+const SOURCES = {
+  src: `${FILES_ORIGIN}/images/projet/480.webp`,
+  srcSet: `${FILES_ORIGIN}/images/projet/480.webp 480w, ${FILES_ORIGIN}/images/projet/960.webp 960w`,
+  width: 480,
+  height: 480,
+}
+
+test('une image montrée donne sa légende et ses sources, en largeurs, sans vidéo', () => {
   expect(shownImages([ready('Écran')]).images).toEqual([
-    {
-      caption: 'Écran',
-      src: `${FILES_ORIGIN}/images/projet/480.webp`,
-      srcSet: `${FILES_ORIGIN}/images/projet/480.webp 480w, ${FILES_ORIGIN}/images/projet/960.webp 960w`,
-      width: 480,
-      height: 480,
-    },
+    { caption: 'Écran', video: null, ...SOURCES },
   ])
 })
+
+test('une vidéo prête donne les sources de son aperçu et sa vidéo', () => {
+  const demo = buildVideo('projet', 'Démo')
+
+  expect(shownImages([ready('Couverture'), demo]).images).toEqual([
+    { caption: 'Démo', video: demo.video, ...SOURCES },
+  ])
+})
+
+test.each(['pending', 'failed'] as const)(
+  'une vidéo dont l’aperçu est à l’état %s n’entre pas',
+  (state) => {
+    const gallery = [ready('Couverture'), ready('Avant'), buildVideo('projet', 'Démo', state)]
+
+    expect(shownCaptions(gallery)).toEqual(['Avant'])
+  },
+)
 
 test.each<[string, GalleryImage[], string[], boolean]>([
   ['A, B et C prêtes : B puis C', [ready('A'), ready('B'), ready('C')], ['B', 'C'], false],

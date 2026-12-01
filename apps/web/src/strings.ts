@@ -36,6 +36,9 @@ export const strings = {
   expandImage: 'Agrandir l’image',
   imageViewer: 'Image en plein écran',
   closeImage: 'Fermer l’image',
+  /** Une vidéo de la galerie (#291) : le bouton qui la lance, puis le nom de sa piste de sous-titres. */
+  playVideo: 'Lire la vidéo',
+  captionsTrack: 'Français',
   /** Les post-its de lien de la fiche (spec §7). */
   viewSite: 'Voir le site',
   viewRepository: 'Voir le dépôt',

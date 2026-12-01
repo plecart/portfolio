@@ -96,6 +96,17 @@ export function hasModifier(event: {
   return event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
 }
 
+/**
+ * Une touche pressée sur une vidéo reste à ses commandes natives (#291) : ni la galerie ni sa
+ * couche ne la prennent, comme le veut un widget natif qui a le focus (WAI-ARIA APG). Lue par le
+ * nom d'élément, sans le DOM : la logique pure se teste sous Node.
+ *
+ * @param target La cible de la touche (`KeyboardEvent.target`).
+ */
+export function isVideo(target: EventTarget | null): boolean {
+  return target !== null && 'localName' in target && target.localName === 'video'
+}
+
 /** Le mois et l'année d'une date ISO, en minuscules : « janvier 2025 ». */
 function monthYear(date: string): string {
   return MONTH_YEAR.format(new Date(date))
@@ -191,11 +202,14 @@ export function isPageFragment(href: string, page: string): boolean {
   return href.includes('#') && href.split('#')[0] === page.split('#')[0]
 }
 
-/** Les images prêtes, dans l'ordre : celles qui ont des variantes, avec leurs sources. */
+/**
+ * Les images prêtes, dans l'ordre : celles qui ont des variantes, avec leurs sources et leur vidéo
+ * (#291) — `null` pour une image ; celle d'une vidéo en est l'aperçu, prêt comme une autre image.
+ */
 function readyImages(gallery: readonly GalleryImage[]) {
-  return gallery.flatMap(({ caption, variants }) => {
+  return gallery.flatMap(({ caption, variants, video }) => {
     const sources = imageSources(variants)
-    return sources ? [{ caption, ...sources }] : []
+    return sources ? [{ caption, video, ...sources }] : []
   })
 }
 
@@ -206,8 +220,8 @@ function readyImages(gallery: readonly GalleryImage[]) {
  * première (`preload_link`, `apps/api/content/link_preview.py`).
  *
  * @param gallery Les images du projet, prêtes ou non, la couverture en tête (`gallery[0]`).
- * @returns `images`, la légende et les sources (`imageSources`) de chacune ; `coverOnly`, elles ne
- *   sont que la couverture : la chorégraphie ne la change alors en rien (§4.6).
+ * @returns `images`, la légende, la vidéo et les sources (`imageSources`) de chacune ;
+ *   `coverOnly`, elles ne sont que la couverture : la chorégraphie ne la change alors en rien (§4.6).
  */
 export function shownImages(gallery: readonly GalleryImage[]) {
   const others = readyImages(gallery.slice(1))

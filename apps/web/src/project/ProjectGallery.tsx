@@ -5,14 +5,16 @@ import { ExpandIcon } from '../chrome/icons.tsx'
 import { strings } from '../strings.ts'
 import { GalleryArrows } from './GalleryArrows.tsx'
 import { GalleryCaption } from './GalleryCaption.tsx'
+import { GalleryVideo, useVideoPlaybacks } from './GalleryVideo.tsx'
 import { ImageViewer } from './ImageViewer.tsx'
-import { directionStep, GALLERY_SIZES, hasModifier, shownImages } from './project.ts'
+import { directionStep, GALLERY_SIZES, hasModifier, isVideo, shownImages } from './project.ts'
 import { useClickWithoutSwipe, useSwipe } from './useSwipe.ts'
 
 /**
  * L'image montrée parmi `count`, en boucle dans les deux sens (spec §4.4). ← et → la changent où que
  * soit le focus dans le panneau, qui le retient, d'où un écouteur global, tant que la galerie est
- * montée et qu'il écoute. Une touche modifiée reste au navigateur.
+ * montée et qu'il écoute. Une touche modifiée reste au navigateur, une touche sur une vidéo à ses
+ * commandes (`isVideo`).
  *
  * @param count Le nombre d'images.
  * @param listening L'écouteur est posé ; suspendu, la couche plein écran tient seule les flèches
@@ -31,7 +33,7 @@ function useImageIndex(count: number, listening: boolean) {
     if (!navigable || !listening) return
     const followKey = (event: KeyboardEvent) => {
       const step = directionStep(event.key)
-      if (step === null || hasModifier(event)) return
+      if (step === null || hasModifier(event) || isVideo(event.target)) return
       event.preventDefault()
       go(step)
     }
@@ -58,6 +60,12 @@ function useImageIndex(count: number, listening: boolean) {
  * d'entrée d'historique : elle se ferme avec la fiche, au même rendu, et montre pendant son fondu de
  * sortie l'image choisie.
  *
+ * Une vidéo (#291) prend la place d'une image (`GalleryVideo`) : un clic sur elle est à ses
+ * commandes, il n'ouvre pas la couche ; lancée, elle ne se balaie plus. La galerie et la couche
+ * montent chacune sa `<video>` ; la galerie tient leur lecture (`useVideoPlaybacks`), et retient
+ * l'instant de la vidéo montrée quand elle cède la place à la couche, ou la couche à la galerie ou à
+ * un autre élément. Changer d'élément dans la galerie la met en pause, à son instant.
+ *
  * Ouverte depuis sa carte, la photo de la carte s'y change en fondu en sa première image pendant le
  * vol ; sur le retour, elle garde l'image choisie, sur laquelle la photo réapparaît en fondu — sauf
  * quand son cadre ne montre que la couverture (`useChoreography`, spec §4.6).
@@ -70,17 +78,53 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
   const [viewing, setViewing] = useState(false)
   if (viewing && !open) setViewing(false)
   const { index, go, navigable } = useImageIndex(images.length, open && !viewing)
+  const { playbacks, shown, launch, leave } = useVideoPlaybacks()
   const viewable = images.length > 0
   const swipe = useSwipe(go)
-  const openOnClick = useClickWithoutSwipe(() => viewable && setViewing(true))
+
+  /** Ouvre ou ferme la couche, l'instant de la vidéo montrée retenu. */
+  const view = (next: boolean) => {
+    leave(index, next)
+    setViewing(next)
+  }
+  const openOnClick = useClickWithoutSwipe(() => viewable && !images[index].video && view(true))
+
+  /**
+   * La vidéo de l'élément à ce rang, dans la galerie ou dans la couche.
+   *
+   * @param place `live`, elle est montrée : elle reçoit `shown`, et joue ; `sizes`, la taille de son
+   *   aperçu ; `inert`, elle est hors du cadre.
+   */
+  const videoAt = (
+    position: number,
+    { live, sizes, inert }: { live: boolean; sizes: string; inert?: boolean },
+  ) => {
+    const { caption, video, ...sources } = images[position]
+    return (
+      video && (
+        <GalleryVideo
+          key={position}
+          caption={caption}
+          video={video}
+          sources={sources}
+          sizes={sizes}
+          playback={playbacks.get(position)}
+          live={live}
+          onLaunch={() => launch(position)}
+          inert={inert}
+          ref={live ? shown : undefined}
+        />
+      )
+    )
+  }
 
   return (
-    <Dialog open={viewing} onOpenChange={setViewing}>
+    <Dialog open={viewing} onOpenChange={view}>
       <div role="group" aria-label={strings.projectImages} className="project-gallery">
         <div
           className="project-gallery-frame"
           data-cover={coverOnly || undefined}
-          {...(navigable && swipe)}
+          {...(navigable && !playbacks.has(index) && swipe)}
         >
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- « Agrandir l'image » porte le geste au clavier */}
           <div
@@ -89,18 +133,26 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
             onPointerDown={openOnClick.onPointerDown}
             onClick={openOnClick.onClick}
           >
-            {images.map(({ caption, ...sources }, position) => (
-              <img
-                key={position}
-                {...sources}
-                sizes={GALLERY_SIZES}
-                draggable={false}
-                alt={caption}
-                loading="lazy"
-                aria-hidden={position !== index}
-                className="project-gallery-image"
-              />
-            ))}
+            {images.map(({ caption, video, ...sources }, position) =>
+              video ? (
+                videoAt(position, {
+                  live: open && !viewing && position === index,
+                  sizes: GALLERY_SIZES,
+                  inert: position !== index,
+                })
+              ) : (
+                <img
+                  key={position}
+                  {...sources}
+                  sizes={GALLERY_SIZES}
+                  draggable={false}
+                  alt={caption}
+                  loading="lazy"
+                  aria-hidden={position !== index}
+                  className="project-gallery-image"
+                />
+              ),
+            )}
           </div>
           {navigable && <GalleryArrows onStep={go} />}
           {viewable && (
@@ -114,7 +166,16 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
         </div>
       </div>
       {viewable && (
-        <ImageViewer images={images} index={index} onStep={go} onClose={() => setViewing(false)} />
+        <ImageViewer
+          images={images}
+          index={index}
+          onStep={(step) => {
+            leave(index, false)
+            go(step)
+          }}
+          onClose={() => view(false)}
+          player={videoAt(index, { live: viewing, sizes: '100vw' })}
+        />
       )}
     </Dialog>
   )

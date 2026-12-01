@@ -19,12 +19,16 @@ import {
   FIT,
   freezeAnimations,
   gallery,
+  galleryVideo,
+  launchVideo,
   openFromTable,
   openViewer,
   outlastOpening,
   panel,
+  playState,
   THREE_IMAGES,
   transformOf,
+  VIDEO_FIRST,
   viewer,
   viewerButton,
   viewerCounter,
@@ -503,4 +507,43 @@ test('ouverture et fermeture par fondu de 240 ms, par la courbe --ease-out', asy
     { name: 'project-in', duration: '0.24s', curve },
     { name: 'project-out', duration: '0.24s', curve },
   ])
+})
+
+test.describe('une vidéo (#291)', () => {
+  const viewerVideo = (page: Page) => viewer(page).locator('video')
+
+  test.beforeEach(async ({ page }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    await launchVideo(page)
+  })
+
+  test('mise en pause dans la galerie, le plein écran la reprend à son instant, en pause', async ({
+    page,
+  }) => {
+    const left = await galleryVideo(page).evaluate((video: HTMLVideoElement) => {
+      video.pause()
+      return video.currentTime
+    })
+
+    await openViewer(page)
+
+    await expect.poll(() => playState(viewerVideo(page))).toEqual({ time: left, paused: true })
+  })
+
+  test('en lecture, le plein écran la reprend où elle en était, en lecture, sans zoom', async ({
+    page,
+  }) => {
+    await openViewer(page)
+
+    const video = viewerVideo(page)
+    await expect.poll(async () => (await playState(video)).paused).toBe(false)
+    const { time: opened, paused } = await playState(galleryVideo(page))
+    expect(paused).toBe(true)
+    expect((await playState(video)).time).toBeGreaterThanOrEqual(opened)
+
+    const box = await video.boundingBox()
+    await page.keyboard.press('+')
+    await expect(page.locator('.image-viewer-zone')).not.toHaveAttribute('data-zoomed')
+    expect(await video.boundingBox()).toEqual(box)
+  })
 })

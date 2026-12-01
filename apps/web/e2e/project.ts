@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { Point } from '../src/project/zoom.ts'
 import { expect, serveProjects } from './api.ts'
 import { settle } from './css.ts'
-import { buildImage, buildProject, type Project } from './projects.ts'
+import { buildImage, buildProject, buildVideo, type Project } from './projects.ts'
 import { cards, openTable } from './table.ts'
 
 /** Le panneau de la fiche. */
@@ -71,6 +71,24 @@ export const THREE_IMAGES = [COVER, ...CAPTIONS.map((caption) => buildImage('fic
  * La galerie d'une fiche qui montre deux images, flèches et compteur : la couverture, puis elles.
  */
 export const TWO_IMAGES = [COVER, ...['Une', 'Deux'].map((caption) => buildImage('fiche', caption))]
+
+/** La légende de la vidéo des scénarios (#291), et sa galerie : la couverture, elle, puis une image. */
+export const VIDEO_CAPTION = 'Démo de l’admin'
+export const VIDEO_FIRST = [COVER, buildVideo('fiche', VIDEO_CAPTION), buildImage('fiche', CAPTIONS[0])]
+
+/** « Lire la vidéo », et la vidéo lancée de la galerie. */
+export const playButton = (page: Page) => gallery(page).getByRole('button', { name: 'Lire la vidéo' })
+export const galleryVideo = (page: Page) => gallery(page).locator('video')
+
+/** L'instant d'une vidéo, et si elle est en pause. */
+export const playState = (video: Locator) =>
+  video.evaluate(({ currentTime, paused }: HTMLVideoElement) => ({ time: currentTime, paused }))
+
+/** Lance la vidéo de la galerie, et attend qu'elle ait joué au moins `seconds` secondes. */
+export async function launchVideo(page: Page, seconds = 0.5) {
+  await playButton(page).click()
+  await expect.poll(async () => (await playState(galleryVideo(page))).time).toBeGreaterThan(seconds)
+}
 
 /** Le centre d'un élément. */
 export async function center(element: Locator): Promise<Point> {

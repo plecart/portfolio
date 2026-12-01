@@ -18,14 +18,20 @@ import {
   ficheProject,
   freezeAnimations,
   gallery,
+  galleryVideo,
+  launchVideo,
   LONG_DESCRIPTION,
   nextImage,
   openViewer,
   panel,
   penDrag,
+  playButton,
+  playState,
   previousImage,
   readingColumn,
   THREE_IMAGES,
+  VIDEO_CAPTION,
+  VIDEO_FIRST,
   viewer,
   viewerButton,
   viewerCounter,
@@ -576,5 +582,70 @@ test.describe('d’une fiche à l’autre', () => {
 
     await expect(panel(page)).toHaveAccessibleName('Autre')
     await expectImage(page, 0, 2)
+  })
+})
+
+test.describe('une vidéo (#291)', () => {
+  test('avant le clic de lecture, ni la vidéo ni ses sous-titres ne sont demandés : son aperçu seul', async ({
+    page,
+  }) => {
+    const requested: string[] = []
+    page.on('request', (request) => requested.push(new URL(request.url()).pathname))
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    const preview = gallery(page).getByRole('img', { name: VIDEO_CAPTION })
+    await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.complete)).toBe(true)
+
+    expect(requested.filter((path) => path.startsWith('/videos/'))).toEqual([])
+    await expect(page.locator('video')).toHaveCount(0)
+
+    // Le témoin : le clic, lui, la demande.
+    await playButton(page).click()
+    await expect.poll(() => requested).toContain('/videos/fiche/video.webm')
+  })
+
+  test('le clic lance la vidéo dans le cadre, entière, nommée par sa légende, le focus sur elle', async ({
+    page,
+  }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+
+    await launchVideo(page)
+
+    const video = galleryVideo(page)
+    await expect(playButton(page)).toHaveCount(0)
+    await expect(video).toHaveAccessibleName(VIDEO_CAPTION)
+    await expect(video).toHaveCSS('object-fit', 'contain')
+    await expect(video).toBeFocused()
+    expect(await video.boundingBox()).toEqual(await frame(page).boundingBox())
+    expect((await playState(video)).paused).toBe(false)
+  })
+
+  test('un clic sur la vidéo ne l’ouvre pas en plein écran', async ({ page }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    await launchVideo(page)
+
+    await galleryVideo(page).click()
+
+    await expect(viewer(page)).toHaveCount(0)
+  })
+
+  test('changer d’élément la met en pause sans la rembobiner ; on la retrouve à son instant', async ({
+    page,
+  }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    await launchVideo(page)
+
+    await nextImage(page).click()
+
+    // En pause dans la seconde, bien avant sa fin, près de 4 s : la pause vient du changement
+    // d'élément.
+    const video = galleryVideo(page)
+    await expect.poll(async () => (await playState(video)).paused, { timeout: 1000 }).toBe(true)
+    const left = await playState(video)
+    expect(left.time).toBeGreaterThan(0.5)
+    expect(left.time).toBeLessThan(3)
+
+    await previousImage(page).click()
+    await expect(caption(page)).toHaveText(VIDEO_CAPTION)
+    expect(await playState(video)).toEqual(left)
   })
 })
