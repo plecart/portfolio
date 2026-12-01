@@ -62,10 +62,11 @@ export function ImageViewer(props: ViewerProps) {
  * double toucher commencé (`forgetTap`). Échap et le bouton « Fermer l'image » la ferment seule
  * aussi ; le focus revient à « Agrandir l'image ».
  *
- * Une vidéo (#291) se place comme l'image, entière à ×1, sans zoom : ses gestes et ses touches de
- * zoom sont sans effet, et ses commandes natives gardent leurs appuis (`useGestures`) et leurs
- * touches (`keyCommand`). Le balayage de son aperçu, ← et → hors d'elle, ses flèches et le toucher
- * du fond restent ceux de la couche.
+ * Une vidéo (#291) se place comme l'image, entière à ×1, sans zoom : la molette et les touches de
+ * zoom sont sans effet. Sa boîte, aperçu compris, garde ses appuis, que les gestes de la couche ne
+ * capturent pas : un clic sur l'aperçu la lance, ses commandes natives se glissent, et rien n'y
+ * zoome ni n'y balaie. Ses touches restent à ses commandes (`keyCommand`). Les flèches, ← et → hors
+ * d'elle, et le toucher du fond restent ceux de la couche.
  */
 function ViewerLayer({
   ref,
@@ -141,7 +142,11 @@ function ViewerLayer({
         {...listeners}
       >
         {video ? (
-          <div key={index} style={box ?? undefined}>
+          <div
+            key={index}
+            style={box ?? undefined}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
             {player}
           </div>
         ) : (

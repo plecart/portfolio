@@ -53,7 +53,9 @@ test('la collecte mesure la table à douze cartes, images et icônes comprises',
   }
 })
 
-test('la collecte mesure la fiche, la première image de sa galerie décodée', async ({ page }) => {
+test('la collecte mesure la fiche, une vidéo en tête de sa galerie, son aperçu décodé, sans octet de vidéo', async ({
+  page,
+}) => {
   await page.route(`${API_ORIGIN}/**`, (route) => route.abort())
 
   await page.goto(PROJECT_PAGE)
@@ -62,6 +64,9 @@ test('la collecte mesure la fiche, la première image de sa galerie décodée', 
   const image = gallery(page).locator('img').first()
   await expect(image).toHaveAttribute('src', new URL('/images/projet-01/480.webp', SERVER).href)
   await expect.poll(() => undecoded(image)).toEqual([])
+  // Cette image est l'aperçu d'une vidéo (#291), que rien ne charge avant le clic.
+  await expect(gallery(page).getByRole('button', { name: 'Lire la vidéo' })).toBeVisible()
+  await expect(page.locator('video')).toHaveCount(0)
 })
 
 test('un fichier absent répond 404, et le serveur reste debout', async ({ request }) => {

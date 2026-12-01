@@ -3,6 +3,10 @@
  * version compilée, repli SPA compris, la liste des douze projets et leurs fichiers, tous sur son
  * origine. La donnée appartient au test : rien n'entre dans l'application pour cela.
  *
+ * La galerie de chaque fiche montre d'abord une vidéo (#291) : les seuils tiennent sur une fiche
+ * qui en contient une (spec §1.16), mesurée sur l'aperçu que la fiche montre avant tout clic. La
+ * vidéo elle-même n'est jamais demandée, et ce serveur ne la sert pas.
+ *
  * `dist` porte l'origine de l'API en dur : le JS servi la remplace par celle de ce serveur, sans
  * second build, pour que l'artefact mesuré reste celui de la production (spec §1.16 ; issue #168).
  * Le texte part compressé, comme le faisait `staticDistDir`.
@@ -16,11 +20,17 @@ import { extname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import lighthouse from '../lighthouserc.json' with { type: 'json' }
 import { API_ORIGIN } from './api.ts'
-import { FILES_ORIGIN, fixturePath, PROJECT_SETS } from './projects.ts'
+import { buildVideo, FILES_ORIGIN, fixturePath, PROJECT_SETS } from './projects.ts'
 
 const { origin: ORIGIN, port: PORT } = new URL(lighthouse.ci.collect.url[0])
 
 const DIST = join(import.meta.dirname, '..', 'dist')
+
+/** Les douze projets, une vidéo en tête de chaque galerie, juste après la couverture. */
+const PROJECTS = PROJECT_SETS.twelveWithShowcase.map(({ gallery: [cover, ...images], ...project }) => ({
+  ...project,
+  gallery: [cover, buildVideo(project.slug, 'Démo du projet'), ...images],
+}))
 
 const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css',
@@ -53,7 +63,7 @@ async function distFile(pathname: string): Promise<Answer> {
 /** La réponse à une adresse : la liste, un fichier de `fixtures/`, ou un fichier de `dist`. */
 async function answer(pathname: string): Promise<Answer> {
   if (pathname === '/api/projets') {
-    const projects = JSON.stringify(PROJECT_SETS.twelveWithShowcase).replaceAll(FILES_ORIGIN, ORIGIN)
+    const projects = JSON.stringify(PROJECTS).replaceAll(FILES_ORIGIN, ORIGIN)
     return { extension: '.json', body: Buffer.from(projects) }
   }
   if (pathname.startsWith('/images/') || pathname.startsWith('/icones/')) {

@@ -28,6 +28,7 @@ import {
   playState,
   THREE_IMAGES,
   transformOf,
+  VIDEO_CAPTION,
   VIDEO_FIRST,
   viewer,
   viewerButton,
@@ -512,38 +513,141 @@ test('ouverture et fermeture par fondu de 240 ms, par la courbe --ease-out', asy
 test.describe('une vidéo (#291)', () => {
   const viewerVideo = (page: Page) => viewer(page).locator('video')
 
-  test.beforeEach(async ({ page }) => {
-    await arriveAt(page, { gallery: VIDEO_FIRST })
-    await launchVideo(page)
-  })
-
-  test('mise en pause dans la galerie, le plein écran la reprend à son instant, en pause', async ({
-    page,
-  }) => {
-    const left = await galleryVideo(page).evaluate((video: HTMLVideoElement) => {
-      video.pause()
-      return video.currentTime
+  test.describe('lancée dans la galerie', () => {
+    test.beforeEach(async ({ page }) => {
+      await arriveAt(page, { gallery: VIDEO_FIRST })
+      await launchVideo(page)
     })
 
-    await openViewer(page)
+    test('mise en pause dans la galerie, le plein écran la reprend à son instant, en pause', async ({
+      page,
+    }) => {
+      const left = await galleryVideo(page).evaluate((video: HTMLVideoElement) => {
+        video.pause()
+        return video.currentTime
+      })
 
-    await expect.poll(() => playState(viewerVideo(page))).toEqual({ time: left, paused: true })
+      await openViewer(page)
+
+      await expect.poll(() => playState(viewerVideo(page))).toEqual({ time: left, paused: true })
+    })
+
+    test('en lecture, le plein écran la reprend où elle en était, en lecture, sans zoom ni plein écran natif', async ({
+      page,
+    }) => {
+      await openViewer(page)
+
+      const video = viewerVideo(page)
+      await expect.poll(async () => (await playState(video)).paused).toBe(false)
+      const { time: opened, paused } = await playState(galleryVideo(page))
+      expect(paused).toBe(true)
+      expect((await playState(video)).time).toBeGreaterThanOrEqual(opened)
+      await expect(video).toHaveAttribute('controlslist', 'nofullscreen')
+
+      const box = (await video.boundingBox())!
+      await page.keyboard.press('+')
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 4)
+      await page.mouse.wheel(0, -300)
+      await expect(page.locator('.image-viewer-zone')).not.toHaveAttribute('data-zoomed')
+      expect(await video.boundingBox()).toEqual(box)
+    })
+
+    test('à la fermeture, la galerie la garde à l’instant où la couche l’a laissée, en pause', async ({
+      page,
+    }) => {
+      await openViewer(page)
+      const video = viewerVideo(page)
+      const { time: opened } = await playState(galleryVideo(page))
+      await expect.poll(async () => (await playState(video)).time).toBeGreaterThan(opened + 0.5)
+      const played = (await playState(video)).time
+      // Avant sa fin, près de 4 s : une vidéo finie serait en pause d'elle-même.
+      expect(played).toBeLessThan(3.5)
+
+      await page.keyboard.press('Escape')
+
+      await expect(viewer(page)).toHaveCount(0)
+      await expect
+        .poll(async () => (await playState(galleryVideo(page))).time)
+        .toBeGreaterThanOrEqual(played)
+      expect((await playState(galleryVideo(page))).paused).toBe(true)
+    })
+
+    test('changer d’élément dans la couche la met en pause sans la rembobiner ; on la retrouve à son instant', async ({
+      page,
+    }) => {
+      await openViewer(page)
+      const { time: opened } = await playState(galleryVideo(page))
+      await expect.poll(async () => (await playState(viewerVideo(page))).time).toBeGreaterThan(opened + 0.3)
+      const played = (await playState(viewerVideo(page))).time
+      // Avant sa fin, près de 4 s : une vidéo finie serait en pause d'elle-même.
+      expect(played).toBeLessThan(3.5)
+
+      await viewerButton(page, 'Image suivante').click()
+      await expect(viewerCounter(page)).toHaveText('2 / 2')
+      await viewerButton(page, 'Image précédente').click()
+
+      await expect.poll(async () => (await playState(viewerVideo(page))).time).toBeGreaterThanOrEqual(played)
+      expect((await playState(viewerVideo(page))).paused).toBe(true)
+    })
+
+    test('← et → sur la vidéo qui a le focus restent à ses commandes : la couche ne change pas d’élément', async ({
+      page,
+    }) => {
+      await openViewer(page)
+
+      await viewerVideo(page).focus()
+
+      // Chaque touche vérifiée seule : à deux éléments, la seconde ramènerait la première.
+      for (const key of ['ArrowRight', 'ArrowLeft']) {
+        await page.keyboard.press(key)
+        await expect(viewerCounter(page)).toHaveText('1 / 2')
+      }
+    })
+
+    test('ses sous-titres sont une piste « captions » en français, proposée sans être affichée', async ({
+      page,
+    }) => {
+      await openViewer(page)
+
+      const track = await viewerVideo(page).evaluate(({ textTracks }: HTMLVideoElement) => {
+        const { kind, language, label, mode } = textTracks[0]
+        return { count: textTracks.length, kind, language, label, mode }
+      })
+      expect(track).toEqual({
+        count: 1,
+        kind: 'captions',
+        language: 'fr',
+        label: 'Français',
+        mode: 'disabled',
+      })
+    })
   })
 
-  test('en lecture, le plein écran la reprend où elle en était, en lecture, sans zoom', async ({
-    page,
-  }) => {
-    await openViewer(page)
+  for (const [name, launch] of [
+    ['« Lire la vidéo »', (page: Page) => viewer(page).getByRole('button', { name: 'Lire la vidéo' }).click()],
+    [
+      'un clic sur l’aperçu, hors du bouton',
+      async (page: Page) => {
+        const { x, y } = (await viewer(page).getByRole('img', { name: VIDEO_CAPTION }).boundingBox())!
+        await page.mouse.click(x + 40, y + 40)
+      },
+    ],
+  ] as const) {
+    test(`ouverte sur l’aperçu, la couche lance la vidéo par ${name} ; fermée, la galerie la garde, en pause`, async ({
+      page,
+    }) => {
+      await arriveAt(page, { gallery: VIDEO_FIRST })
+      await openViewer(page)
+      await expect(viewerVideo(page)).toHaveCount(0)
 
-    const video = viewerVideo(page)
-    await expect.poll(async () => (await playState(video)).paused).toBe(false)
-    const { time: opened, paused } = await playState(galleryVideo(page))
-    expect(paused).toBe(true)
-    expect((await playState(video)).time).toBeGreaterThanOrEqual(opened)
+      await launch(page)
 
-    const box = await video.boundingBox()
-    await page.keyboard.press('+')
-    await expect(page.locator('.image-viewer-zone')).not.toHaveAttribute('data-zoomed')
-    expect(await video.boundingBox()).toEqual(box)
-  })
+      await expect.poll(async () => (await playState(viewerVideo(page))).time).toBeGreaterThan(0.5)
+      await expect(viewerVideo(page)).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(viewer(page)).toHaveCount(0)
+      await expect.poll(async () => (await playState(galleryVideo(page))).time).toBeGreaterThan(0.5)
+      expect((await playState(galleryVideo(page))).paused).toBe(true)
+    })
+  }
 })
