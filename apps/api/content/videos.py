@@ -76,9 +76,9 @@ RUN_FIELDS = {0x01: 4, 0x04: 4}
 SAMPLE_FIELDS = {0x100: 4, 0x200: 4, 0x400: 4, 0x800: 4}
 SAMPLE_DURATION = 0x100
 
-# La signature d'un fichier WebVTT, et ce qui peut la suivre (W3C WebVTT §4.1) : la fin du
-# fichier, une espace, une tabulation, un saut de ligne ou un retour chariot, ces trois-là par
-# leur code.
+# La signature d'un fichier WebVTT, et ce qui peut la suivre (W3C WebVTT §6.1, algorithme
+# d'analyse) : la fin du fichier, une espace, une tabulation, un saut de ligne ou un retour
+# chariot, ces trois-là par leur code.
 SIGNATURE = "WEBVTT"
 SIGNATURE_ENDS = ("", " ", chr(9), chr(10), chr(13))
 
