@@ -461,11 +461,12 @@ QUARTER = MAX_SECONDS * MEDIA_TIMESCALE // 4
 HALF_FRAMES = MAX_SECONDS * FPS // 2
 
 # Les voies par lesquelles un film déclare sa durée que la validation lit, celles que recense le
-# constat I1 de la passe 1 de la PR #302 : son en-tête `mvhd`, et pour un film fragmenté `mehd` et la
-# somme des durées des images de ses fragments — chacune la sienne, ou celle par défaut de son
-# fragment (`tfhd`) ou de sa piste (`trex`) —, chaque en-tête dans ses deux versions. Chaque forme déclare 3 min par une voie, plus
-# `beyond` : le plus petit pas qu'elle sache écrire, une unité de son échelle de temps ou une image.
-# Les autres voies d'un film fragmenté y déclarent moins, pour que seule la plus longue compte.
+# constat I1 de la passe 1 de la PR #302 : son en-tête `mvhd`, et pour un film fragmenté `mehd` et
+# la somme des durées des images de ses fragments — chacune la sienne, ou celle par défaut de son
+# fragment (`tfhd`) ou de sa piste (`trex`) —, chaque en-tête dans ses deux versions. Chaque forme
+# déclare 3 min par une voie, plus `beyond` : le plus petit pas qu'elle sache écrire, une unité de
+# son échelle de temps ou une image. Les autres voies d'un film fragmenté y déclarent moins, pour
+# que seule la plus longue compte.
 DECLARED_DURATIONS: list[tuple[str, Callable[[int], bytes]]] = [
     ("mvhd", lambda beyond: FILE_TYPE + movie(VIDEO, header=movie_header(LIMIT + beyond)) + MEDIA),
     (
@@ -567,6 +568,11 @@ def captions_upload(content: bytes = CAPTIONS, name: str = "sous-titres.vtt") ->
     return SimpleUploadedFile(name, content, "text/vtt")
 
 
+def captions_of_size(size: int, filler: bytes = b"a") -> bytes:
+    """`CAPTIONS`, puis `filler` répété jusqu'à `size` octets exactement."""
+    return CAPTIONS + filler * (size - len(CAPTIONS))
+
+
 # Ce que des sous-titres acceptent : la signature suivie de chacune de ses fins admises, la marque
 # d'ordre d'octets, et la borne du poids atteinte sans être dépassée.
 ACCEPTED_CAPTIONS = [
@@ -576,7 +582,7 @@ ACCEPTED_CAPTIONS = [
     ("signature et tabulation", captions_upload(b"WEBVTT" + TAB + b"Projet" + CUES)),
     ("fins de ligne CR LF", captions_upload(CAPTIONS.replace(LF, CR + LF))),
     ("marque d'ordre d'octets", captions_upload(codecs.BOM_UTF8 + CAPTIONS)),
-    ("256 Ko", captions_upload(CAPTIONS + b"a" * (MAX_CAPTIONS_SIZE - len(CAPTIONS)))),
+    ("256 Ko", captions_upload(captions_of_size(MAX_CAPTIONS_SIZE))),
 ]
 
 # Les formes de sous-titres qui ne sont pas un fichier WebVTT en UTF-8.
@@ -622,9 +628,7 @@ def test_des_sous_titres_qui_ne_sont_pas_un_fichier_webvtt_en_utf_8_sont_refuses
 def test_des_sous_titres_de_plus_de_256_ko_sont_refuses(filler: bytes) -> None:
     """Le poids d'abord : un fichier trop lourd n'est pas lu, quel qu'il soit."""
     with pytest.raises(ValidationError) as refusal:
-        validate_captions(
-            captions_upload(CAPTIONS + filler * (MAX_CAPTIONS_SIZE + 1 - len(CAPTIONS)))
-        )
+        validate_captions(captions_upload(captions_of_size(MAX_CAPTIONS_SIZE + 1, filler)))
 
     assert (refusal.value.code, refusal.value.message) == (
         "captions_too_large",

@@ -38,9 +38,10 @@ from test_project_admin import (
     saved_project,
 )
 from test_videos import (
-    CAPTIONS,
     MAX_CAPTIONS_SIZE,
     MAX_SECONDS,
+    STORED_NAMES,
+    captions_of_size,
     captions_upload,
     mp4,
     video_upload,
@@ -125,7 +126,7 @@ VIDEO_REFUSALS = [
         "sous-titres de plus de 256 Ko",
         {
             "video": video_upload(),
-            "captions": captions_upload(CAPTIONS + b"a" * (MAX_CAPTIONS_SIZE + 1 - len(CAPTIONS))),
+            "captions": captions_upload(captions_of_size(MAX_CAPTIONS_SIZE + 1)),
         },
         strings.CAPTIONS_TOO_LARGE,
     ),
@@ -768,8 +769,8 @@ def test_l_admin_enregistre_une_video_et_ses_sous_titres_hors_de_la_couverture(
 
     assert response.status_code == 302
     second = Project.objects.get().gallery.get(position=2)
-    assert (second.video.name or "").endswith("/video.mp4")
-    assert (second.captions.name or "").endswith("/captions.vtt")
+    for field, name in STORED_NAMES.items():
+        assert name.fullmatch(getattr(second, field).name or "")
 
 
 @pytest.mark.django_db
