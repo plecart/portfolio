@@ -200,15 +200,18 @@
     margin-block: auto;
   }
 
-  /* « Agrandir l'image », au coin bas droit du cadre, à 8 px ; au coin haut droit sur une vidéo
-     lancée (#291), dont la barre de commandes occupe le bas. */
+  /* « Agrandir l'image », au coin bas droit du cadre, à 8 px ; au coin haut gauche sur une vidéo
+     lancée (#291), à toutes les tailles : sa barre de commandes occupe le bas, « Fermer la fiche » le
+     coin haut droit sous 600 px. */
   .project-gallery-expand {
     right: var(--s-2);
     bottom: var(--s-2);
 
     [data-launched] > & {
       top: var(--s-2);
+      right: auto;
       bottom: auto;
+      left: var(--s-2);
     }
   }
 
