@@ -168,8 +168,9 @@ cartes, `/`, puis la fiche du premier projet, `/projets/projet-01` — et assied
 quatre seuils de la spec §1.16. Sa collecte démarre `e2e/lighthouse-server.ts`
 (`collect.startServerCommand`), qui prend son origine dans la première : un serveur rangé avec les
 tests, lancé par Node sans outil de plus, qui
-sert le `dist` réel, repli SPA compris, la liste de `PROJECT_SETS.twelveWithShowcase` et de vrais
-WebP, le tout sur son origine. `dist` portant `VITE_API_URL` en dur, il remplace cette origine par
+sert le `dist` réel, repli SPA compris, la liste de `PROJECT_SETS.twelveWithShowcase` — chaque
+galerie augmentée d'une vidéo, « Démo du projet », juste après sa couverture (#291), que la page ne
+demande jamais et que le serveur ne sert pas — et de vrais WebP, le tout sur son origine. `dist` portant `VITE_API_URL` en dur, il remplace cette origine par
 la sienne dans le JS servi, sans second build : l'artefact mesuré reste celui de la production.
 Quatre points mesurés, non évidents :
 
@@ -182,8 +183,10 @@ Quatre points mesurés, non évidents :
   `assertions.js`). C'est `e2e/lighthouse-server.spec.ts`, joué par `make web-e2e`, qui prouve que
   ce serveur rend les douze cartes et toutes leurs images, couvertures et icônes ; ses quatre routes
   (`dist`, API, images, icônes), mutées une à une, y rougissent. Il prouve de même que la seconde
-  adresse ouvre la fiche du premier projet, la première image de sa galerie décodée : l'adresse
-  mutée vers un slug absent du jeu, ou la route des images retirée, il y rougit.
+  adresse ouvre la fiche du premier projet, la première image de sa galerie décodée — l'aperçu de
+  sa vidéo, « Lire la vidéo » visible et aucune `<video>` dans la page : l'adresse mutée vers un
+  slug absent du jeu, la route des images retirée, ou la vidéo du jeu remplacée par une image, il
+  y rougit (mesuré le 2026-12-01).
 - **La collecte ne tourne pas sous Windows** : `chrome-launcher` échoue sur `EPERM` en supprimant
   son dossier temporaire, que Chrome tient encore (reproduit trois fois, y compris avec `%TEMP%`
   déplacé). C'est donc une porte **de CI seulement** ; en local, `node e2e/lighthouse-server.ts`,
@@ -211,7 +214,11 @@ Quatre points mesurés, non évidents :
   les images d'essai, 95 à 96 et de l'ordre de 2,6 s avec des WebP de bruit de 90 et 357 Ko. La
   fiche du premier projet, mesurée le 2026-11-09 : performance 91 à 93, accessibilité 100, bonnes
   pratiques 100, SEO 100, LCP de 2,0 à 2,5 s sur la première image de sa galerie, que le navigateur
-  ne découvre qu'après le HTML, le JS puis la liste. Le serveur ne pose pas l'en-tête `Link` qui la
+  ne découvre qu'après le HTML, le JS puis la liste. La même fiche, sa galerie ouverte sur l'aperçu
+  d'une vidéo, mesurée le 2026-12-01 sur trois runs (`npx lighthouse` en local) : performance 96,
+  accessibilité 100, bonnes pratiques 100, SEO 100, LCP de 2,48 s sur l'aperçu, ou sur le titre de
+  la fiche une fois sur trois ; aucune requête vers la vidéo, et l'audit `video-caption` non
+  applicable, faute de `<video>` avant le clic. Le serveur ne pose pas l'en-tête `Link` qui la
   précharge en production (`apps/api/content/link_preview.py`, #27) — il ne fait pas tourner
   Django —, d'où ce score au plus près du seuil ; `lhci assert` garde le meilleur des trois runs
   (`aggregationMethod`, `optimistic` par défaut, `@lhci/utils` 0.15.1, `assertions.js`).
