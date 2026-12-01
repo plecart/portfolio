@@ -216,7 +216,7 @@ Réseau Docker privé ; aucun port de base de données exposé ; images construi
 
 ## 7. Registre des décisions
 
-Identifiants hérités du cadrage v0 (D1 à D38), sans trou ni renumérotation. Une décision remplacée reste ici, marquée « remplacée par » ; le pourquoi de chaque brique est dans l'ADR indiqué en §5.2.
+Identifiants hérités du cadrage v0 (D1 à D38), sans renumérotation. Une décision remplacée reste ici, marquée « remplacée par » ; le pourquoi de chaque brique est dans l'ADR indiqué en §5.2.
 
 **Périmètre et principes**
 
