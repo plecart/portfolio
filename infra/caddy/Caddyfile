@@ -109,5 +109,19 @@ http://{$API_HOST} {
 	@encoded_slash expression `{http.request.orig_uri}.matches("(?i)^[^?]*%2f")`
 	respond @encoded_slash 400
 
-	reverse_proxy api:8000
+	# Un envoi est lu en entier avant d'être relayé, et refusé en 413 au-delà de 64 Mio (doc Caddy
+	# « request_body », « reverse_proxy ») : une vidéo de 50 Mio, son original de 10 Mio et ses
+	# sous-titres tiennent dessous (#291). `api` n'a qu'un worker `sync`, que `gunicorn` tue après
+	# 30 s de silence : relayé au rythme de l'envoi, un envoi lent le tient tout ce temps, et l'API
+	# publique attend derrière lui. Mesuré le 2026-11-30 (PR #302), 50 Mio à 1 150 Kio/s vers
+	# l'admin par la pile de la fumée : sans tampon, worker tué à 30 s (`WORKER TIMEOUT`), réponse
+	# 500 après 35 Mo envoyés, l'API publique servie en 21 s ; avec, rejoué le 2026-12-01, l'envoi
+	# entier lu par Django en 45 s, aucun worker tué, l'API publique servie en 0,08 s.
+	request_body {
+		max_size 64MiB
+	}
+
+	reverse_proxy api:8000 {
+		request_buffers 64MiB
+	}
 }

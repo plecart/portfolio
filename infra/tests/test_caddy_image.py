@@ -20,7 +20,7 @@ from html.parser import HTMLParser
 from http.client import HTTPConnection, HTTPException, HTTPMessage
 from ipaddress import ip_network
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -385,6 +385,72 @@ def test_seule_une_barre_oblique_encodee_dans_le_chemin_est_refusee(
 ) -> None:
     """La chaîne de requête passe ; un encodage double se décode une fois, sans route d'admin."""
     assert stack.get(API, path).body == UPSTREAM["UPSTREAM_BODY"]
+
+
+# Le plus gros envoi que l'hôte de l'API relaie vers `api` (#291) : une vidéo de 50 Mio, son
+# original de 10 Mio et ses sous-titres tiennent dessous.
+MAX_UPLOAD = 64 * 1024 * 1024
+
+# Le temps qu'on attend une réponse qui ne doit pas venir, en secondes : un refus d'après l'en-tête
+# part aussitôt.
+SILENCE = 1.0
+
+
+def handlers(node: object) -> Iterator[dict[str, Any]]:
+    """Chaque gestionnaire (`handler`) de `node`, une configuration JSON de Caddy, à toute
+    profondeur."""
+    if isinstance(node, dict):
+        mapping = cast("dict[str, Any]", node)
+        if "handler" in mapping:
+            yield mapping
+        node = list(mapping.values())
+    if isinstance(node, list):
+        for value in cast("list[object]", node):
+            yield from handlers(value)
+
+
+def test_l_hote_de_l_api_lit_tout_l_envoi_avant_de_le_relayer() -> None:
+    """`api` n'a qu'un worker `sync`, que `gunicorn` tue après 30 s de silence : relayé au rythme
+    d'un envoi lent, un envoi le tient tout ce temps, et l'API publique attend derrière lui (mesuré
+    le 2026-11-30, PR #302). Caddy lit donc le corps, jusqu'à la borne d'un envoi, avant de le
+    relayer (`request_buffers`, doc Caddy « reverse_proxy »). L'effet ne se voit pas sur la pile du
+    test, dont l'amont factice ne répond jamais avant le corps entier, tampon ou non (mesuré le même
+    jour) : le réglage se lit dans la configuration que Caddy tire lui-même du Caddyfile."""
+    hosts = [f"--env={name}={value}" for name, value in HOSTS.items()]
+    adapted = run_bounded(
+        ["docker", "run", "--rm", *hosts, loaded_image("caddy"), "caddy", "adapt"]
+        + ["--config", "/etc/caddy/Caddyfile"]
+    ).stdout
+    routes = json.loads(adapted)["apps"]["http"]["servers"]["srv0"]["routes"]
+    api_routes = [route for route in routes if route.get("match") == [{"host": [API]}]]
+
+    proxies = [h for h in handlers(api_routes) if h["handler"] == "reverse_proxy"]
+
+    assert len(api_routes) == 1
+    assert [proxy.get("request_buffers") for proxy in proxies] == [MAX_UPLOAD]
+
+
+def post_head(length: int) -> bytes:
+    """L'en-tête d'un envoi vers l'hôte de l'API qui annonce `length` octets de corps."""
+    return f"POST /admin/ HTTP/1.1\r\nHost: {API}\r\nContent-Length: {length}\r\n\r\n".encode()
+
+
+@pytest.mark.parametrize(
+    ("length", "refused"), [(MAX_UPLOAD, False), (MAX_UPLOAD + 1, True)], ids=["64 Mio", "au-delà"]
+)
+def test_l_hote_de_l_api_refuse_un_envoi_de_plus_de_64_mio(
+    stack: Stack, length: int, refused: bool
+) -> None:
+    """D'après `Content-Length`, avant d'en rien lire (doc Caddy « request_body ») : au-delà, `413`
+    aussitôt ; à la borne, Caddy attend le corps, et rien ne revient."""
+    with socket.create_connection(("127.0.0.1", stack.port), timeout=SILENCE) as connection:
+        connection.sendall(post_head(length))
+        try:
+            reply: bytes | None = connection.recv(12)
+        except TimeoutError:
+            reply = None
+
+    assert reply == (b"HTTP/1.1 413" if refused else None)
 
 
 def test_les_statiques_de_l_admin_gardent_leur_cache(stack: Stack) -> None:

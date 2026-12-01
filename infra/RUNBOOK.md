@@ -433,6 +433,11 @@ secours est refusé comme un jeton faux de l'application, et reste valable.
 commande, qui ré-enrôle : l'ancienne application et les anciens codes ne valent plus. Elle ne
 demande aucune connexion à l'admin — sans code restant, la relancer sur le VPS suffit.
 
+**Envoi de plus de 64 Mio** : Caddy lit tout envoi vers l'hôte de l'API avant de le relayer, et
+refuse en 413 au-delà de 64 Mio (`infra/caddy/Caddyfile`), sans message de l'admin. Une vidéo de
+50 Mio, son aperçu et ses sous-titres tiennent dessous ; deux longues vidéos neuves dans un même
+enregistrement, non : enregistre-les une à une.
+
 **Session Access expirée devant un formulaire ouvert** (session de 24 h) : l'envoi ne part pas, et
 rien ne s'affiche — la console de Chrome écrit « violates the following Content Security Policy
 directive: "form-action 'self'" ». Access redirige vers une autre origine, très probablement la
