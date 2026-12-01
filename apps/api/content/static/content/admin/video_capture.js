@@ -37,10 +37,14 @@
     const originalOf = (block) =>
         block.closest("tr").querySelector('input[type="file"][name$="-original"]');
 
-    // Le lecteur lit la vidéo choisie, ou se cache sans elle ; l'état et la capture précédente
-    // s'effacent.
+    // Un original choisi à la main remplace la capture : son annonce s'efface. Sinon, le lecteur
+    // lit la vidéo choisie, ou se cache sans elle ; l'état et la capture précédente s'effacent.
     document.addEventListener("change", (event) => {
-        captured.delete(event.target);
+        if (captured.delete(event.target)) {
+            const row = event.target.closest("tr");
+            row.querySelector(".video-capture [role=status]").textContent = "";
+            return;
+        }
         const block = event.target.closest?.(".video-capture");
         if (!block || event.target.type !== "file") {
             return;
