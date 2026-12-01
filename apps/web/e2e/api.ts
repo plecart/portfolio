@@ -89,10 +89,20 @@ export function countProjectRequests(page: Page): () => number {
   return () => count
 }
 
-/** Sert les images et les icônes des jeux depuis `fixtures/` : leur origine n'est jamais résolue. */
+/**
+ * Sert les images, les icônes, les vidéos et leurs sous-titres des jeux depuis `fixtures/` : leur
+ * origine n'est jamais résolue. Chaque réponse annonce les plages d'octets, comme l'hôte des médias
+ * (R2, `206` à une requête `Range`, mesuré le 2026-11-30) : sans l'annonce, Chromium 156 ne trouve
+ * aucune plage parcourable dans une vidéo servie en `200` (`seekable` vide), et une recherche à
+ * 2,5 s y retombe à 0 ; avec elle, la vidéo entière arrive dès la première réponse et s'y parcourt
+ * (mesuré le 2026-12-01, sur la vidéo de `fixtures/`).
+ */
 async function serveFiles(page: Page) {
   await page.route(`${FILES_ORIGIN}/**`, (route) =>
-    route.fulfill({ path: fixturePath(new URL(route.request().url()).pathname) }),
+    route.fulfill({
+      path: fixturePath(new URL(route.request().url()).pathname),
+      headers: { 'accept-ranges': 'bytes' },
+    }),
   )
 }
 

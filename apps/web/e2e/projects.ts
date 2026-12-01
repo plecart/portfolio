@@ -21,8 +21,9 @@ export const FILES_ORIGIN = 'https://fichiers.test'
 
 /**
  * Le fichier de `fixtures/` qui répond à une adresse de l'origine des fichiers : la même icône pour
- * toutes les technologies, et les deux WebP carrés — 480 et 960 px de côté, générés une fois par
- * Pillow — pour toutes les variantes.
+ * toutes les technologies, les deux WebP carrés — 480 et 960 px de côté, générés une fois par
+ * Pillow — pour toutes les variantes, et une vidéo et ses sous-titres pour toutes les vidéos (#291),
+ * enregistrée une fois par le `MediaRecorder` de Chromium.
  *
  * @param pathname Le chemin de l'adresse, par exemple `/images/projet-01/480.webp`.
  */
@@ -68,6 +69,25 @@ export function buildImage(
     state,
     variants: state === 'ready' ? variants : [],
     video: null,
+  }
+}
+
+/**
+ * Une vidéo de la galerie (#291) : une image, son aperçu, qui porte la vidéo et ses sous-titres.
+ * Le fichier est un WebM VP8 de près de 4 s : le front ne lit pas le format, dont la règle — un
+ * MP4 — est tenue par l'API.
+ *
+ * @param state L'état de l'aperçu : prêt, avec ses variantes ; en attente ou en échec, sans elles.
+ */
+export function buildVideo(
+  slug: string,
+  caption: string,
+  state: GalleryImage['state'] = 'ready',
+): GalleryImage {
+  const folder = `${FILES_ORIGIN}/videos/${slug}`
+  return {
+    ...buildImage(slug, caption, state),
+    video: { url: `${folder}/video.webm`, captions: `${folder}/captions.vtt` },
   }
 }
 

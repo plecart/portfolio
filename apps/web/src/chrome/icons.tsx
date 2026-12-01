@@ -85,6 +85,18 @@ export function ExpandIcon() {
   return <GalleryIcon path="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6" />
 }
 
+/**
+ * Un triangle : lire une vidéo de la galerie (#291). Au trait de la galerie, à 24 px dans son disque
+ * de 56, son centre de gravité — (8,5 + 8,5 + 19) / 3 = 12 — au centre de la boîte.
+ */
+export function PlayIcon() {
+  return (
+    <StrokeIcon strokeWidth={1.8} className="size-6">
+      <path d="M8.5 5.5v13l10.5-6.5z" />
+    </StrokeIcon>
+  )
+}
+
 /** Lien externe : celle des post-its de la fiche, 14 px (spec §4.3). */
 export function ExternalLinkIcon() {
   return (

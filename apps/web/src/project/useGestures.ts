@@ -103,10 +103,11 @@ type Gesture = {
 /**
  * Les gestes d'un élément, en événements de pointeur natifs (issue #243, décision 4) : glisser,
  * pincer, double toucher, balayer, toucher le fond — et la molette. Un appui sur un bouton de
- * l'élément lui reste ; tout autre appui capture son pointeur, et un geste sorti de l'élément y
- * finit. Seul un toucher, qui ne glisse pas, compte : un glisser commencé sur l'image et relâché sur
- * le fond n'est pas un toucher du fond, quand le `click` de son relâché partirait de leur ancêtre
- * commun. L'élément porte `touch-action: none` : le navigateur ne prend aucun geste du doigt.
+ * l'élément lui reste, comme un appui sur une vidéo à ses commandes natives (#291) ; tout autre
+ * appui capture son pointeur, et un geste sorti de l'élément y finit. Seul un toucher, qui ne glisse
+ * pas, compte : un glisser commencé sur l'image et relâché sur le fond n'est pas un toucher du fond,
+ * quand le `click` de son relâché partirait de leur ancêtre commun. L'élément porte
+ * `touch-action: none` : le navigateur ne prend aucun geste du doigt.
  *
  * Un pincement suit ses deux premiers pointeurs, et chacun de ses pas part de son début : les pas
  * successifs des deux doigts, qui font osciller leur milieu, ne cumulent pas les bornes de la vue.
@@ -186,7 +187,7 @@ export function useGestures(element: HTMLElement | null, handlers: GestureHandle
   const listeners = {
     onPointerDown(event: PointerEvent<HTMLElement>) {
       const { target, currentTarget, pointerId, button, pointerType, timeStamp } = event
-      if (button !== 0 || (target as Element).closest('button')) return
+      if (button !== 0 || (target as Element).closest('button, video')) return
       currentTarget.setPointerCapture(pointerId)
       const point = clientPoint(event)
       pointers.current.set(pointerId, point)

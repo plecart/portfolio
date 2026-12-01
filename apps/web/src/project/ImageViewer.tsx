@@ -1,5 +1,5 @@
 import { DialogClose, DialogContent, DialogPortal, DialogTitle } from '@radix-ui/react-dialog'
-import { type KeyboardEvent, type Ref, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, type Ref, useState } from 'react'
 import { CloseIcon } from '../chrome/icons.tsx'
 import { strings } from '../strings.ts'
 import { GalleryArrows } from './GalleryArrows.tsx'
@@ -18,6 +18,7 @@ type ViewerProps = {
   index: number
   onStep: (step: number) => void
   onClose: () => void
+  player: ReactNode
 }
 
 /**
@@ -29,6 +30,8 @@ type ViewerProps = {
  * @param index Le rang de l'image montrée, celui que la galerie a choisi.
  * @param onStep Change l'image de la galerie, du pas reçu, en boucle.
  * @param onClose La fermeture par un toucher du fond, hors de l'image ; Radix tient les autres.
+ * @param player La vidéo de l'image montrée, si elle en a une (#291) : la galerie la monte et en
+ *   tient la lecture, la couche la place.
  */
 export function ImageViewer(props: ViewerProps) {
   return (
@@ -58,6 +61,11 @@ export function ImageViewer(props: ViewerProps) {
  * glissent ; l'image suit le reste sans retard. Une touche, comme un changement d'image, rompt un
  * double toucher commencé (`forgetTap`). Échap et le bouton « Fermer l'image » la ferment seule
  * aussi ; le focus revient à « Agrandir l'image ».
+ *
+ * Une vidéo (#291) se place comme l'image, entière à ×1, sans zoom : ses gestes et ses touches de
+ * zoom sont sans effet, et ses commandes natives gardent leurs appuis (`useGestures`) et leurs
+ * touches (`keyCommand`). Le balayage de son aperçu, ← et → hors d'elle, ses flèches et le toucher
+ * du fond restent ceux de la couche.
  */
 function ViewerLayer({
   ref,
@@ -65,13 +73,13 @@ function ViewerLayer({
   index,
   onStep,
   onClose,
+  player,
 }: ViewerProps & { ref?: Ref<HTMLDivElement> }) {
   const [zone, setZone] = useState<HTMLDivElement | null>(null)
-  const { caption, ...sources } = images[index]
-  const { shown, box, glide, change, hold, reset } = useZoomView(zone, {
-    width: sources.width,
-    height: sources.height,
-  })
+  const { caption, video, ...sources } = images[index]
+  const zoom = useZoomView(zone, { width: sources.width, height: sources.height })
+  const { shown, box, glide, hold, reset } = zoom
+  const change: typeof zoom.change = video ? () => {} : zoom.change
   const zoomed = shown.scale > MIN_SCALE
   const navigable = images.length > 1
 
@@ -132,20 +140,26 @@ function ViewerLayer({
         data-zoomed={zoomed || undefined}
         {...listeners}
       >
-        <img
-          key={index}
-          {...sources}
-          sizes="100vw"
-          alt={caption}
-          draggable={false}
-          className="image-viewer-image"
-          data-glide={glide || undefined}
-          style={
-            box
-              ? { ...box, transform: `translate(${shown.x}px, ${shown.y}px) scale(${shown.scale})` }
-              : undefined
-          }
-        />
+        {video ? (
+          <div key={index} style={box ?? undefined}>
+            {player}
+          </div>
+        ) : (
+          <img
+            key={index}
+            {...sources}
+            sizes="100vw"
+            alt={caption}
+            draggable={false}
+            className="image-viewer-image"
+            data-glide={glide || undefined}
+            style={
+              box
+                ? { ...box, transform: `translate(${shown.x}px, ${shown.y}px) scale(${shown.scale})` }
+                : undefined
+            }
+          />
+        )}
         {navigable && <GalleryArrows onStep={step} />}
       </div>
       <div className="image-viewer-bar">
