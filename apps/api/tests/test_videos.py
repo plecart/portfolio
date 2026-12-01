@@ -555,7 +555,8 @@ def test_une_video_valide_reste_prete_a_etre_lue_depuis_le_debut() -> None:
 
 
 # La tabulation, le saut de ligne et le retour chariot, par leur code : la signature d'un fichier
-# WebVTT admet après elle une espace, l'un d'eux ou la fin du fichier (W3C WebVTT §4.1).
+# WebVTT admet après elle une espace, l'un d'eux ou la fin du fichier (W3C WebVTT §6.1,
+# algorithme d'analyse).
 TAB, LF, CR = bytes([9]), bytes([10]), bytes([13])
 
 # Des sous-titres valides : la signature, une ligne vide, puis un repère.
