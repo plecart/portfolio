@@ -641,7 +641,7 @@ test.describe('une vidéo (#291)', () => {
     await expect(video).toBeFocused()
     expect(await video.boundingBox()).toEqual(await frame(page).boundingBox())
     expect((await playState(video)).paused).toBe(false)
-    // Sans plein écran natif : « Agrandir l'image » en est la seule voie.
+    // Sans plein écran natif sous Chromium : « Agrandir l'image » en est la seule voie.
     await expect(video).toHaveAttribute('controlslist', 'nofullscreen')
   })
 

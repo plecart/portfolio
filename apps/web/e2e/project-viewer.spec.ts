@@ -25,6 +25,7 @@ import {
   openViewer,
   outlastOpening,
   panel,
+  playButton,
   playState,
   THREE_IMAGES,
   transformOf,
@@ -624,7 +625,7 @@ test.describe('une vidéo (#291)', () => {
   })
 
   for (const [name, launch] of [
-    ['« Lire la vidéo »', (page: Page) => viewer(page).getByRole('button', { name: 'Lire la vidéo' }).click()],
+    ['« Lire la vidéo »', (page: Page) => playButton(page, viewer).click()],
     [
       'un clic sur l’aperçu, hors du bouton',
       async (page: Page) => {

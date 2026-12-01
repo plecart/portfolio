@@ -170,8 +170,9 @@ quatre seuils de la spec §1.16. Sa collecte démarre `e2e/lighthouse-server.ts`
 tests, lancé par Node sans outil de plus, qui
 sert le `dist` réel, repli SPA compris, la liste de `PROJECT_SETS.twelveWithShowcase` — chaque
 galerie augmentée d'une vidéo, « Démo du projet », juste après sa couverture (#291), que la page ne
-demande jamais et que le serveur ne sert pas — et de vrais WebP, le tout sur son origine. `dist` portant `VITE_API_URL` en dur, il remplace cette origine par
-la sienne dans le JS servi, sans second build : l'artefact mesuré reste celui de la production.
+demande jamais et que le serveur ne sert pas — et de vrais WebP, le tout sur son origine. `dist`
+portant `VITE_API_URL` en dur, il remplace cette origine par la sienne dans le JS servi, sans
+second build : l'artefact mesuré reste celui de la production.
 Quatre points mesurés, non évidents :
 
 - La porte est **`lhci autorun`, jamais `lhci assert` seul** : sans rapport collecté, `assert`

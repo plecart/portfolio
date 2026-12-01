@@ -76,8 +76,11 @@ export const TWO_IMAGES = [COVER, ...['Une', 'Deux'].map((caption) => buildImage
 export const VIDEO_CAPTION = 'Démo de l’admin'
 export const VIDEO_FIRST = [COVER, buildVideo('fiche', VIDEO_CAPTION), buildImage('fiche', CAPTIONS[0])]
 
-/** « Lire la vidéo », et la vidéo lancée de la galerie. */
-export const playButton = (page: Page) => gallery(page).getByRole('button', { name: 'Lire la vidéo' })
+/** « Lire la vidéo », dans la galerie, ou dans `within` : la couche. */
+export const playButton = (page: Page, within = gallery) =>
+  within(page).getByRole('button', { name: 'Lire la vidéo' })
+
+/** La vidéo lancée de la galerie. */
 export const galleryVideo = (page: Page) => gallery(page).locator('video')
 
 /** L'instant d'une vidéo, et si elle est en pause. */
