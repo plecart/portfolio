@@ -240,7 +240,7 @@ jobs:
           commits=$(git log --no-mailmap -i -F --author='<noreply@anthropic.com>' --format='%h %s' HEAD^1..HEAD^2)
           if [ -n "$commits" ]; then echo "$commits"; exit 1; fi
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Install
         run: make install
@@ -427,7 +427,7 @@ jobs:
       # Les tests des images que l'étape précédente a chargées — le test de fumée de `caddy`, la
       # chaîne de sauvegarde de `backup` —, écrits en pytest comme ceux du back : `uv` et
       # l'environnement Python d'abord. Leur scan est au job `avis`.
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Environnement Python
         run: make install
