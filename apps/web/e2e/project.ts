@@ -168,6 +168,37 @@ export async function penDrag(page: Page, from: Point, to: Point) {
   await client.detach()
 }
 
+/**
+ * Des doigts posés ensemble, menés chacun de son départ à son arrivée en quatre temps, puis levés —
+ * ou interrompus par le navigateur (`touchCancel`).
+ */
+export async function fingers(
+  page: Page,
+  paths: [Point, Point][],
+  end: 'touchEnd' | 'touchCancel' = 'touchEnd',
+) {
+  const client = await page.context().newCDPSession(page)
+  const at = (step: number) =>
+    paths.map(([from, to], id) => ({
+      id,
+      x: from.x + ((to.x - from.x) * step) / 4,
+      y: from.y + ((to.y - from.y) * step) / 4,
+    }))
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+  for (const step of [1, 2, 3, 4]) {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step) })
+  }
+  await client.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] })
+  await client.detach()
+}
+
+/** Deux touchers au même point, coup sur coup. */
+export async function doubleTap(page: Page, { x, y }: Point) {
+  await page.touchscreen.tap(x, y)
+  await page.touchscreen.tap(x, y)
+}
+
 /** Ouvre la couche par « Agrandir l’image », fondu d'entrée achevé. */
 export async function openViewer(page: Page) {
   await expandButton(page).click()

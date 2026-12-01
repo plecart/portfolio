@@ -14,6 +14,8 @@ import {
   arriveAt,
   boundsAt,
   center,
+  doubleTap,
+  fingers,
   FIT,
   gallery,
   openViewer,
@@ -110,31 +112,6 @@ async function mouseDrag(page: Page, from: Point, to: Point) {
 }
 
 /**
- * Des doigts posés ensemble, menés chacun de son départ à son arrivée en quatre temps, puis levés —
- * ou interrompus par le navigateur (`touchCancel`).
- */
-async function fingers(
-  page: Page,
-  paths: [Point, Point][],
-  end: 'touchEnd' | 'touchCancel' = 'touchEnd',
-) {
-  const client = await page.context().newCDPSession(page)
-  const at = (step: number) =>
-    paths.map(([from, to], id) => ({
-      id,
-      x: from.x + ((to.x - from.x) * step) / 4,
-      y: from.y + ((to.y - from.y) * step) / 4,
-    }))
-
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
-  for (const step of [1, 2, 3, 4]) {
-    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step) })
-  }
-  await client.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] })
-  await client.detach()
-}
-
-/**
  * Deux doigts écartés de 50 px à 100 px autour d'un point, qui double l'image, leur milieu mené de
  * ce point à `to`.
  */
@@ -166,12 +143,6 @@ const pinchSlightly = (page: Page, { x, y }: Point, end?: 'touchEnd' | 'touchCan
     ],
     end,
   )
-
-/** Deux touchers au même point, coup sur coup. */
-async function doubleTap(page: Page, { x, y }: Point) {
-  await page.touchscreen.tap(x, y)
-  await page.touchscreen.tap(x, y)
-}
 
 /** Un cran de molette au point, vers le bas (`notches` positif) ou vers le haut, l'un après l'autre. */
 async function wheel(page: Page, { x, y }: Point, notches: number) {
