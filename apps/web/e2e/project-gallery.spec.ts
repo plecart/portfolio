@@ -4,7 +4,7 @@
  * partagent leur fichier ; la légende, l'accessibilité et la position disent laquelle est montrée.
  */
 import type { Page } from '@playwright/test'
-import { expect, holdRequests, serveProjects, test } from './api.ts'
+import { API_ORIGIN, expect, holdRequests, serveProjects, test } from './api.ts'
 import { resolveAll, settle } from './css.ts'
 import {
   arriveAt,
@@ -12,6 +12,7 @@ import {
   center,
   closeButton,
   COVER,
+  expandButton,
   expectNoOverflow,
   expectNoViolations,
   expectPanelBox,
@@ -37,7 +38,7 @@ import {
   viewerCounter,
   viewerImage,
 } from './project.ts'
-import { buildImage, FILES_ORIGIN } from './projects.ts'
+import { buildImage, buildVideo, FILES_ORIGIN } from './projects.ts'
 import { COLUMN_VIEWPORT, watchTransitions } from './table.ts'
 
 const PHONE_VIEWPORT = { width: 400, height: 800 }
@@ -97,6 +98,23 @@ const scrollOffsets = (page: Page) =>
       ({ scrollLeft, scrollTop }) => [scrollLeft, scrollTop],
     ),
   )
+
+/** Un doigt posé au centre du cadre, déplacé en quatre temps, puis levé ou annulé. */
+async function touch(page: Page, dx: number, dy: number, end: 'touchEnd' | 'touchCancel') {
+  const start = await center(frame(page))
+  const client = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', step: number | null) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        step === null ? [] : [{ x: start.x + (dx * step) / 4, y: start.y + (dy * step) / 4 }],
+    })
+
+  await send('touchStart', 0)
+  for (const step of [1, 2, 3, 4]) await send('touchMove', step)
+  await send(end, null)
+  await client.detach()
+}
 
 test.beforeEach(async ({ page, isMobile }) => {
   await page.setViewportSize(isMobile ? PHONE_VIEWPORT : COLUMN_VIEWPORT)
@@ -184,23 +202,6 @@ test('en mouvement réduit, l’image change sans glisser', async ({ page }) => 
 
 test.describe('le balayage', () => {
   test.use({ hasTouch: true })
-
-  /** Un doigt posé au centre du cadre, déplacé en quatre temps, puis levé ou annulé. */
-  async function touch(page: Page, dx: number, dy: number, end: 'touchEnd' | 'touchCancel') {
-    const start = await center(frame(page))
-    const client = await page.context().newCDPSession(page)
-    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', step: number | null) =>
-      client.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints:
-          step === null ? [] : [{ x: start.x + (dx * step) / 4, y: start.y + (dy * step) / 4 }],
-      })
-
-    await send('touchStart', 0)
-    for (const step of [1, 2, 3, 4]) await send('touchMove', step)
-    await send(end, null)
-    await client.detach()
-  }
 
   test.beforeEach(async ({ page }) => {
     await arriveAt(page, { gallery: THREE_IMAGES, description: LONG_DESCRIPTION })
@@ -617,6 +618,53 @@ test.describe('une vidéo (#291)', () => {
     await expect(video).toBeFocused()
     expect(await video.boundingBox()).toEqual(await frame(page).boundingBox())
     expect((await playState(video)).paused).toBe(false)
+    // Sans plein écran natif : « Agrandir l'image » en est la seule voie.
+    await expect(video).toHaveAttribute('controlslist', 'nofullscreen')
+  })
+
+  test('un clic sur l’aperçu, hors du bouton, la lance aussi, sans ouvrir le plein écran ; le bouton reste le seul arrêt du clavier', async ({
+    page,
+  }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    const item = gallery(page).locator('.project-gallery-video').first()
+    await expect(item.locator('button, [tabindex]')).toHaveCount(1)
+    const { x, y } = (await frame(page).boundingBox())!
+
+    // Le coin haut gauche de l'aperçu : loin du bouton, des flèches et de « Fermer la fiche ».
+    await page.mouse.click(x + 60, y + 60)
+
+    await expect.poll(async () => (await playState(galleryVideo(page))).paused).toBe(false)
+    await expect(viewer(page)).toHaveCount(0)
+  })
+
+  test('tant que la vidéo lancée est montrée, « Agrandir l’image » passe en haut à droite du cadre, et s’y ouvre au pointeur', async ({
+    page,
+    isMobile,
+  }) => {
+    test.fail(
+      isMobile,
+      'sous 600 px, « Fermer la fiche » couvre ce coin du cadre (spec §3.2) : le toucher ferme la fiche',
+    )
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    const box = (await frame(page).boundingBox())!
+    const corner = (y: number) => ({ x: box.x + box.width - 44, y, width: 36, height: 36 })
+    const [top, bottom] = [corner(box.y + 8), corner(box.y + box.height - 44)]
+
+    expect(await expandButton(page).boundingBox()).toEqual(bottom)
+
+    await launchVideo(page)
+    expect(await expandButton(page).boundingBox()).toEqual(top)
+
+    await nextImage(page).click()
+    expect(await expandButton(page).boundingBox()).toEqual(bottom)
+
+    await previousImage(page).click()
+    expect(await expandButton(page).boundingBox()).toEqual(top)
+    // Le pointeur là où le bouton se voit : sous 600 px, `click()` de Playwright l'atteignait quand
+    // même, là où un toucher ferme la fiche (mesuré le 2026-12-01).
+    const { x, y } = await center(expandButton(page))
+    await page.mouse.click(x, y)
+    await expect(viewer(page)).toBeVisible()
   })
 
   test('un clic sur la vidéo ne l’ouvre pas en plein écran', async ({ page }) => {
@@ -647,5 +695,82 @@ test.describe('une vidéo (#291)', () => {
     await previousImage(page).click()
     await expect(caption(page)).toHaveText(VIDEO_CAPTION)
     expect(await playState(video)).toEqual(left)
+  })
+
+  test('images et vidéos défilent dans l’ordre de l’admin, et le compteur les compte', async ({
+    page,
+  }) => {
+    await arriveAt(page, {
+      gallery: [
+        COVER,
+        buildImage('fiche', CAPTIONS[0]),
+        buildVideo('fiche', VIDEO_CAPTION),
+        buildImage('fiche', CAPTIONS[1]),
+      ],
+    })
+
+    for (const [text, count, video] of [
+      [CAPTIONS[0], '1 / 3', 0],
+      [VIDEO_CAPTION, '2 / 3', 1],
+      [CAPTIONS[1], '3 / 3', 0],
+      [CAPTIONS[0], '1 / 3', 0],
+    ] as const) {
+      await expect(gallery(page).getByRole('img')).toHaveAccessibleName(text)
+      await expect(caption(page)).toHaveText(text)
+      await expect(counter(page)).toHaveText(count)
+      await expect(playButton(page)).toHaveCount(video)
+      await nextImage(page).click()
+    }
+  })
+
+  test('de l’arrivée à la fermeture du plein écran, aucune requête hors du site, de l’API et de l’hôte des médias', async ({
+    page,
+    baseURL,
+  }) => {
+    const origins = new Set<string>()
+    page.on('request', (request) => origins.add(new URL(request.url()).origin))
+
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    await launchVideo(page)
+    await openViewer(page)
+    await page.keyboard.press('Escape')
+    await expect(viewer(page)).toHaveCount(0)
+
+    expect([...origins].sort()).toEqual([API_ORIGIN, new URL(baseURL!).origin, FILES_ORIGIN].sort())
+  })
+
+  test('← et → sur la vidéo qui a le focus restent à ses commandes : la galerie ne change pas d’élément', async ({
+    page,
+  }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    await launchVideo(page)
+    await expect(galleryVideo(page)).toBeFocused()
+
+    // Chaque touche vérifiée seule : à deux éléments, la seconde ramènerait la première.
+    for (const key of ['ArrowRight', 'ArrowLeft']) {
+      await page.keyboard.press(key)
+      await expect(caption(page)).toHaveText(VIDEO_CAPTION)
+      await expect(counter(page)).toHaveText('1 / 2')
+    }
+  })
+
+  test.describe('au doigt', () => {
+    test.use({ hasTouch: true })
+
+    test('l’aperçu se balaie ; lancée, la vidéo non : sa barre de commandes se glisse', async ({
+      page,
+    }) => {
+      await arriveAt(page, { gallery: VIDEO_FIRST })
+
+      await touch(page, -60, 0, 'touchEnd')
+      await expect(caption(page)).toHaveText(CAPTIONS[0])
+      await touch(page, 60, 0, 'touchEnd')
+      await expect(caption(page)).toHaveText(VIDEO_CAPTION)
+
+      await launchVideo(page)
+      await touch(page, -60, 0, 'touchEnd')
+      await expect(caption(page)).toHaveText(VIDEO_CAPTION)
+      await expect(counter(page)).toHaveText('1 / 2')
+    })
   })
 })

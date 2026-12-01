@@ -3,6 +3,7 @@ import type { components } from '../api/schema.ts'
 import { PlayIcon } from '../chrome/icons.tsx'
 import { strings } from '../strings.ts'
 import type { imageSources } from '../table/cards.ts'
+import { useClickWithoutSwipe } from './useSwipe.ts'
 
 type Video = NonNullable<components['schemas']['GalleryImageOut']['video']>
 
@@ -55,14 +56,16 @@ type GalleryVideoProps = {
 /**
  * Une vidéo de la galerie (#291), à la place d'une image, dans la galerie comme dans sa couche :
  * entière, jamais recadrée. Avant d'être lancée, son aperçu — une image servie comme les autres — et
- * « Lire la vidéo » : aucune `<video>`, donc aucun octet de vidéo. Lancée, la vidéo et ses commandes
- * natives, qui gardent ses clics et ses touches.
+ * « Lire la vidéo » : aucune `<video>`, donc aucun octet de vidéo. Le bouton, seul arrêt du clavier,
+ * ou un clic sur l'aperçu qui n'est pas un balayage la lance. Lancée, la vidéo et ses commandes
+ * natives, sans plein écran natif (`controlsList`) — « Agrandir l'image » en est la seule voie —,
+ * qui gardent ses clics et ses touches.
  *
  * @param caption La légende, nom accessible de l'aperçu et de la vidéo (spec §4.4).
  * @param sources Les sources de l'aperçu (`imageSources`), et `sizes` sa taille.
  * @param playback Son instant, et sa lecture ; `undefined` tant qu'elle n'est pas lancée.
  * @param live Elle est montrée : hors de la vue, elle est en pause.
- * @param onLaunch Le clic sur « Lire la vidéo ».
+ * @param onLaunch Son lancement, par « Lire la vidéo » ou d'un clic sur l'aperçu.
  * @param inert Hors du cadre : retirée de l'arbre d'accessibilité, comme une image, et inerte —
  *   son bouton et ses commandes ne prennent pas le focus.
  * @param ref Ce qu'elle dit de son instant à la fiche, une fois lancée.
@@ -80,6 +83,11 @@ export function GalleryVideo({
 }: GalleryVideoProps) {
   // Lancée d'ici, la vidéo prend le focus du bouton qu'elle remplace, qui disparaît.
   const [launched, setLaunched] = useState(false)
+  const launch = () => {
+    setLaunched(true)
+    onLaunch()
+  }
+  const launchOnClick = useClickWithoutSwipe(launch)
 
   return (
     <div className="project-gallery-video" aria-hidden={inert} inert={inert}>
@@ -94,15 +102,21 @@ export function GalleryVideo({
         />
       ) : (
         <>
-          <img {...sources} sizes={sizes} alt={caption} loading="lazy" draggable={false} />
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- « Lire la vidéo » porte le geste au clavier */}
+          <img
+            {...sources}
+            sizes={sizes}
+            alt={caption}
+            loading="lazy"
+            draggable={false}
+            onPointerDown={launchOnClick.onPointerDown}
+            onClick={launchOnClick.onClick}
+          />
           <button
             type="button"
             aria-label={strings.playVideo}
             className="project-gallery-play"
-            onClick={() => {
-              setLaunched(true)
-              onLaunch()
-            }}
+            onClick={launch}
           >
             <PlayIcon />
           </button>
@@ -161,6 +175,7 @@ function Player({
       src={video.url}
       crossOrigin="anonymous"
       controls
+      controlsList="nofullscreen"
       autoPlay={autoPlay}
       playsInline
     >

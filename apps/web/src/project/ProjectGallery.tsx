@@ -61,7 +61,8 @@ function useImageIndex(count: number, listening: boolean) {
  * sortie l'image choisie.
  *
  * Une vidéo (#291) prend la place d'une image (`GalleryVideo`) : un clic sur elle est à ses
- * commandes, il n'ouvre pas la couche ; lancée, elle ne se balaie plus. La galerie et la couche
+ * commandes, il n'ouvre pas la couche ; lancée, elle ne se balaie plus, et « Agrandir l'image »
+ * monte en haut du cadre (`data-launched`), sa barre de commandes libre. La galerie et la couche
  * montent chacune sa `<video>` ; la galerie tient leur lecture (`useVideoPlaybacks`), et retient
  * l'instant de la vidéo montrée quand elle cède la place à la couche, ou la couche à la galerie ou à
  * un autre élément. Changer d'élément dans la galerie la met en pause, à son instant.
@@ -80,6 +81,8 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
   const { index, go, navigable } = useImageIndex(images.length, open && !viewing)
   const { playbacks, shown, launch, leave } = useVideoPlaybacks()
   const viewable = images.length > 0
+  // L'élément montré est une vidéo lancée : ses commandes natives tiennent le bas du cadre.
+  const launched = playbacks.has(index)
   const swipe = useSwipe(go)
 
   /** Ouvre ou ferme la couche, l'instant de la vidéo montrée retenu. */
@@ -124,7 +127,8 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
         <div
           className="project-gallery-frame"
           data-cover={coverOnly || undefined}
-          {...(navigable && !playbacks.has(index) && swipe)}
+          data-launched={launched || undefined}
+          {...(navigable && !launched && swipe)}
         >
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- « Agrandir l'image » porte le geste au clavier */}
           <div
