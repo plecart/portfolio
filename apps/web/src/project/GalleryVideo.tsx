@@ -5,7 +5,7 @@ import { strings } from '../strings.ts'
 import type { imageSources } from '../table/cards.ts'
 import { useClickWithoutSwipe } from './useSwipe.ts'
 
-type Video = NonNullable<components['schemas']['GalleryImageOut']['video']>
+type Video = components['schemas']['VideoOut']
 
 /** Une vidéo lancée : l'instant où la reprendre, et si elle y reprend en lecture. */
 export type Playback = { time: number; playing: boolean }
@@ -58,8 +58,9 @@ type GalleryVideoProps = {
  * entière, jamais recadrée. Avant d'être lancée, son aperçu — une image servie comme les autres — et
  * « Lire la vidéo » : aucune `<video>`, donc aucun octet de vidéo. Le bouton, seul arrêt du clavier,
  * ou un clic sur l'aperçu qui n'est pas un balayage la lance. Lancée, la vidéo et ses commandes
- * natives, sans plein écran natif (`controlsList`) — « Agrandir l'image » en est la seule voie —,
- * qui gardent ses clics et ses touches.
+ * natives, qui gardent ses clics et ses touches, sans plein écran natif là où le navigateur lit
+ * `controlsList` : Chromium, où « Agrandir l'image » en est la seule voie ; ni Firefox ni Safari
+ * (MDN browser-compat-data, `api.HTMLMediaElement.controlsList`, lu le 2026-12-01).
  *
  * @param caption La légende, nom accessible de l'aperçu et de la vidéo (spec §4.4).
  * @param sources Les sources de l'aperçu (`imageSources`), et `sizes` sa taille.

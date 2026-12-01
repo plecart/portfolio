@@ -11,7 +11,7 @@
 import { expect, type Locator, test } from '@playwright/test'
 import lighthouse from '../lighthouserc.json' with { type: 'json' }
 import { API_ORIGIN } from './api.ts'
-import { gallery } from './project.ts'
+import { gallery, playButton } from './project.ts'
 import { pageBottom, scrollThrough } from './scroll.ts'
 import { ribbonIcons } from './table.ts'
 
@@ -65,7 +65,7 @@ test('la collecte mesure la fiche, une vidéo en tête de sa galerie, son aperç
   await expect(image).toHaveAttribute('src', new URL('/images/projet-01/480.webp', SERVER).href)
   await expect.poll(() => undecoded(image)).toEqual([])
   // Cette image est l'aperçu d'une vidéo (#291), que rien ne charge avant le clic.
-  await expect(gallery(page).getByRole('button', { name: 'Lire la vidéo' })).toBeVisible()
+  await expect(playButton(page)).toBeVisible()
   await expect(page.locator('video')).toHaveCount(0)
 })
 
