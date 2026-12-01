@@ -409,19 +409,14 @@ def handlers(node: object) -> Iterator[dict[str, Any]]:
             yield from handlers(value)
 
 
-def test_l_hote_de_l_api_lit_tout_l_envoi_avant_de_le_relayer() -> None:
+def test_l_hote_de_l_api_lit_tout_l_envoi_avant_de_le_relayer(stack: Stack) -> None:
     """`api` n'a qu'un worker `sync`, que `gunicorn` tue après 30 s de silence : relayé au rythme
     d'un envoi lent, un envoi le tient tout ce temps, et l'API publique attend derrière lui (mesuré
     le 2026-11-30, PR #302). Caddy lit donc le corps, jusqu'à la borne d'un envoi, avant de le
     relayer (`request_buffers`, doc Caddy « reverse_proxy »). L'effet ne se voit pas sur la pile du
     test, dont l'amont factice ne répond jamais avant le corps entier, tampon ou non (mesuré le même
-    jour) : le réglage se lit dans la configuration que Caddy tire lui-même du Caddyfile."""
-    hosts = [f"--env={name}={value}" for name, value in HOSTS.items()]
-    adapted = run_bounded(
-        ["docker", "run", "--rm", *hosts, loaded_image("caddy"), "caddy", "adapt"]
-        + ["--config", "/etc/caddy/Caddyfile"]
-    ).stdout
-    routes = json.loads(adapted)["apps"]["http"]["servers"]["srv0"]["routes"]
+    jour) : le réglage se lit dans la configuration adaptée (`adapted_config`)."""
+    routes = adapted_config(stack)["apps"]["http"]["servers"]["srv0"]["routes"]
     api_routes = [route for route in routes if route.get("match") == [{"host": [API]}]]
 
     proxies = [h for h in handlers(api_routes) if h["handler"] == "reverse_proxy"]
