@@ -12,10 +12,12 @@ import {
   boundsAt,
   CAPTIONS,
   closeImageButton,
+  doubleTap,
   expandButton,
   expectClosed,
   expectNoViolations,
   ficheProject,
+  fingers,
   FIT,
   freezeAnimations,
   gallery,
@@ -621,6 +623,30 @@ test.describe('une vidéo (#291)', () => {
         label: 'Français',
         mode: 'disabled',
       })
+    })
+
+    test("dans la couche, ni balayage ni double tape n'agissent sur la vidéo lancée", async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, 'tactile')
+      await openViewer(page)
+      await expect(viewerVideo(page)).toBeVisible()
+      const box = (await viewerVideo(page).boundingBox())!
+
+      // De droite à gauche, sur la moitié de la largeur : bien plus que les 40 px d'un balayage.
+      const middle = box.y + box.height / 2
+      await fingers(page, [
+        [
+          { x: box.x + box.width * 0.75, y: middle },
+          { x: box.x + box.width * 0.25, y: middle },
+        ],
+      ])
+      await expect(viewerCounter(page)).toHaveText('1 / 2')
+
+      await doubleTap(page, { x: box.x + box.width / 2, y: middle })
+      await expect(page.locator('.image-viewer-zone')).not.toHaveAttribute('data-zoomed')
+      expect(await viewerVideo(page).boundingBox()).toEqual(box)
     })
   })
 
