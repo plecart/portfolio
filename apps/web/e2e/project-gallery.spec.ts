@@ -70,6 +70,29 @@ const trackCaptions = (page: Page) =>
     .locator('.project-gallery-image')
     .evaluateAll((images: HTMLImageElement[]) => images.map(({ alt }) => alt))
 
+/**
+ * Les boutons exposés de la fiche, autres que « Agrandir l’image », dont la boîte empiète sur
+ * celle-ci.
+ */
+const overlapping = (page: Page, area: { x: number; y: number; width: number; height: number }) =>
+  panel(page)
+    .getByRole('button')
+    .evaluateAll(
+      (buttons, { x, y, width, height }) =>
+        buttons
+          .map((button) => ({ name: button.getAttribute('aria-label'), box: button.getBoundingClientRect() }))
+          .filter(
+            ({ name, box }) =>
+              name !== 'Agrandir l’image' &&
+              box.left < x + width &&
+              x < box.right &&
+              box.top < y + height &&
+              y < box.bottom,
+          )
+          .map(({ name }) => name),
+      area,
+    )
+
 /** Attend le cadre sans commande : ni flèches ni compteur. */
 async function expectNoCommands(page: Page) {
   await expect(previousImage(page)).toHaveCount(0)
@@ -637,31 +660,27 @@ test.describe('une vidéo (#291)', () => {
     await expect(viewer(page)).toHaveCount(0)
   })
 
-  test('tant que la vidéo lancée est montrée, « Agrandir l’image » passe en haut à droite du cadre, et s’y ouvre au pointeur', async ({
+  test('tant que la vidéo lancée est montrée, « Agrandir l’image » passe en haut à gauche du cadre, à l’écart de tout autre bouton, et s’y ouvre au pointeur', async ({
     page,
-    isMobile,
   }) => {
-    test.fail(
-      isMobile,
-      'sous 600 px, « Fermer la fiche » couvre ce coin du cadre (spec §3.2) : le toucher ferme la fiche',
-    )
     await arriveAt(page, { gallery: VIDEO_FIRST })
     const box = (await frame(page).boundingBox())!
-    const corner = (y: number) => ({ x: box.x + box.width - 44, y, width: 36, height: 36 })
-    const [top, bottom] = [corner(box.y + 8), corner(box.y + box.height - 44)]
+    const bottomRight = { x: box.x + box.width - 44, y: box.y + box.height - 44, width: 36, height: 36 }
+    const topLeft = { x: box.x + 8, y: box.y + 8, width: 36, height: 36 }
 
-    expect(await expandButton(page).boundingBox()).toEqual(bottom)
+    expect(await expandButton(page).boundingBox()).toEqual(bottomRight)
 
     await launchVideo(page)
-    expect(await expandButton(page).boundingBox()).toEqual(top)
+    expect(await expandButton(page).boundingBox()).toEqual(topLeft)
+    expect(await overlapping(page, topLeft)).toEqual([])
 
     await nextImage(page).click()
-    expect(await expandButton(page).boundingBox()).toEqual(bottom)
+    expect(await expandButton(page).boundingBox()).toEqual(bottomRight)
 
     await previousImage(page).click()
-    expect(await expandButton(page).boundingBox()).toEqual(top)
-    // Le pointeur là où le bouton se voit : sous 600 px, `click()` de Playwright l'atteignait quand
-    // même, là où un toucher ferme la fiche (mesuré le 2026-12-01).
+    expect(await expandButton(page).boundingBox()).toEqual(topLeft)
+    // Le pointeur là où le bouton se voit : `click()` de Playwright atteignait le bouton couvert par
+    // « Fermer la fiche », là où un toucher fermait la fiche (mesuré le 2026-12-01, sous 600 px).
     const { x, y } = await center(expandButton(page))
     await page.mouse.click(x, y)
     await expect(viewer(page)).toBeVisible()

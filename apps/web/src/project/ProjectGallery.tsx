@@ -62,7 +62,7 @@ function useImageIndex(count: number, listening: boolean) {
  *
  * Une vidéo (#291) prend la place d'une image (`GalleryVideo`) : un clic sur elle est à ses
  * commandes, il n'ouvre pas la couche ; lancée, elle ne se balaie plus, et « Agrandir l'image »
- * monte en haut du cadre (`data-launched`), sa barre de commandes libre. La galerie et la couche
+ * passe en haut à gauche du cadre (`data-launched`), sa barre de commandes libre. La galerie et la couche
  * montent chacune sa `<video>` ; la galerie tient leur lecture (`useVideoPlaybacks`), et retient
  * l'instant de la vidéo montrée quand elle cède la place à la couche, ou la couche à la galerie ou à
  * un autre élément. Changer d'élément dans la galerie la met en pause, à son instant.
