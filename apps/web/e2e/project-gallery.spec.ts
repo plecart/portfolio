@@ -695,6 +695,46 @@ test.describe('une vidéo (#291)', () => {
     await expect(viewer(page)).toHaveCount(0)
   })
 
+  /**
+   * Les chemins de la galerie qui quittent une vidéo lancée, chacun suivi de la couche ouverte sur
+   * l'élément voisin, puis ramenée sur la vidéo : elle y reprend à son instant, en pause. Le
+   * balayage n'en est pas un : lancée, la vidéo ne se balaie plus (« au doigt », plus bas).
+   */
+  for (const [path, leaveVideo] of [
+    ['« Image suivante »', (page: Page) => nextImage(page).click()],
+    [
+      '→ au clavier, hors de la vidéo',
+      async (page: Page) => {
+        await closeButton(page).focus()
+        await page.keyboard.press('ArrowRight')
+      },
+    ],
+  ] as const) {
+    test(`quittée par ${path}, la vidéo reprend dans la couche à son instant, en pause`, async ({
+      page,
+    }) => {
+      await arriveAt(page, { gallery: VIDEO_FIRST })
+      await launchVideo(page)
+
+      await leaveVideo(page)
+      await expect(caption(page)).toHaveText(CAPTIONS[0])
+      await expect
+        .poll(async () => (await playState(galleryVideo(page))).paused, { timeout: 1000 })
+        .toBe(true)
+      const { time: left } = await playState(galleryVideo(page))
+      await expandButton(page).click()
+      await viewerButton(page, 'Image précédente').click()
+
+      const video = viewer(page).locator('video')
+      const gap = async () => Math.abs((await playState(video)).time - left)
+      await expect.poll(gap).toBeLessThanOrEqual(0.3)
+      // Rien ne la relance : un temps plus tard, elle n'a pas bougé.
+      await page.waitForTimeout(500)
+      expect((await playState(video)).paused).toBe(true)
+      expect(await gap()).toBeLessThanOrEqual(0.3)
+    })
+  }
+
   test('changer d’élément la met en pause sans la rembobiner ; on la retrouve à son instant', async ({
     page,
   }) => {
