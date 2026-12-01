@@ -1,5 +1,5 @@
 import { Dialog, DialogTrigger } from '@radix-ui/react-dialog'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { Project } from '../api/projects.ts'
 import { ExpandIcon } from '../chrome/icons.tsx'
 import { strings } from '../strings.ts'
@@ -11,37 +11,44 @@ import { directionStep, GALLERY_SIZES, hasModifier, isVideo, shownImages } from 
 import { useClickWithoutSwipe, useSwipe } from './useSwipe.ts'
 
 /**
- * L'image montrée parmi `count`, en boucle dans les deux sens (spec §4.4). ← et → la changent où que
- * soit le focus dans le panneau, qui le retient, d'où un écouteur global, tant que la galerie est
- * montée et qu'il écoute. Une touche modifiée reste au navigateur, une touche sur une vidéo à ses
- * commandes (`isVideo`).
+ * L'image montrée parmi `count`, en boucle dans les deux sens (spec §4.4).
  *
  * @param count Le nombre d'images.
+ * @returns `index`, son rang ; `turn`, le pas qui la change ; `navigable`, plus d'une image à
+ *   montrer.
+ */
+function useImageIndex(count: number) {
+  const [index, setIndex] = useState(0)
+  return {
+    index,
+    turn: (step: number) => setIndex((current) => (current + step + count) % count),
+    navigable: count > 1,
+  }
+}
+
+/**
+ * ← et → de la galerie (spec §4.4) : ils la font avancer où que soit le focus dans le panneau, qui
+ * le retient, d'où un écouteur global. Une touche modifiée reste au navigateur, une touche sur une
+ * vidéo à ses commandes (`isVideo`).
+ *
  * @param listening L'écouteur est posé ; suspendu, la couche plein écran tient seule les flèches
  *   (issue #243, décision 6), ou la fiche, fermée, revient à sa carte avec l'image choisie.
- * @returns `index`, son rang ; `go`, le pas qui la change ; `navigable`, plus d'une image à montrer.
+ * @param onStep Reçoit le pas de la touche.
  */
-function useImageIndex(count: number, listening: boolean) {
-  const [index, setIndex] = useState(0)
-  const navigable = count > 1
-  const go = useCallback(
-    (step: number) => setIndex((current) => (current + step + count) % count),
-    [count],
-  )
+function useDirectionKeys(listening: boolean, onStep: (step: number) => void) {
+  const followKey = useEffectEvent((event: KeyboardEvent) => {
+    const step = directionStep(event.key)
+    if (step === null || hasModifier(event) || isVideo(event.target)) return
+    event.preventDefault()
+    onStep(step)
+  })
 
   useEffect(() => {
-    if (!navigable || !listening) return
-    const followKey = (event: KeyboardEvent) => {
-      const step = directionStep(event.key)
-      if (step === null || hasModifier(event) || isVideo(event.target)) return
-      event.preventDefault()
-      go(step)
-    }
-    addEventListener('keydown', followKey)
-    return () => removeEventListener('keydown', followKey)
-  }, [navigable, listening, go])
-
-  return { index, go, navigable }
+    if (!listening) return
+    const listener = (event: KeyboardEvent) => followKey(event)
+    addEventListener('keydown', listener)
+    return () => removeEventListener('keydown', listener)
+  }, [listening])
 }
 
 /**
@@ -62,10 +69,12 @@ function useImageIndex(count: number, listening: boolean) {
  *
  * Une vidéo (#291) prend la place d'une image (`GalleryVideo`) : un clic sur elle est à ses
  * commandes, il n'ouvre pas la couche ; lancée, elle ne se balaie plus, et « Agrandir l'image »
- * passe en haut à gauche du cadre (`data-launched`), sa barre de commandes libre. La galerie et la couche
- * montent chacune sa `<video>` ; la galerie tient leur lecture (`useVideoPlaybacks`), et retient
- * l'instant de la vidéo montrée quand elle cède la place à la couche, ou la couche à la galerie ou à
- * un autre élément. Changer d'élément dans la galerie la met en pause, à son instant.
+ * passe en haut à gauche du cadre (`data-launched`), sa barre de commandes libre. La galerie et la
+ * couche montent chacune sa `<video>` ; la galerie tient leur lecture (`useVideoPlaybacks`). Tant
+ * que la fiche est ouverte, chaque chemin qui retire la vidéo montrée de la vue retient d'abord son
+ * instant (`leave`) : ouvrir ou fermer la couche (`view`), changer d'élément dans l'une ou dans
+ * l'autre (`step`) — flèches, ← et →, balayage. Quittée, elle est en pause, à son instant. La
+ * fiche qui se ferme ne retient rien : elle ferme la couche au rendu même, sans relève.
  *
  * Ouverte depuis sa carte, la photo de la carte s'y change en fondu en sa première image pendant le
  * vol ; sur le retour, elle garde l'image choisie, sur laquelle la photo réapparaît en fondu — sauf
@@ -78,12 +87,19 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
   const { images, coverOnly } = shownImages(gallery)
   const [viewing, setViewing] = useState(false)
   if (viewing && !open) setViewing(false)
-  const { index, go, navigable } = useImageIndex(images.length, open && !viewing)
+  const { index, turn, navigable } = useImageIndex(images.length)
   const { playbacks, shown, launch, leave } = useVideoPlaybacks()
   const viewable = images.length > 0
   // L'élément montré est une vidéo lancée : ses commandes natives tiennent le bas du cadre.
   const launched = playbacks.has(index)
-  const swipe = useSwipe(go)
+
+  /** Change d'élément, dans la galerie ou dans la couche, l'instant de la vidéo montrée retenu. */
+  const step = (by: number) => {
+    leave(index, false)
+    turn(by)
+  }
+  useDirectionKeys(navigable && open && !viewing, step)
+  const swipe = useSwipe(step)
 
   /** Ouvre ou ferme la couche, l'instant de la vidéo montrée retenu. */
   const view = (next: boolean) => {
@@ -158,7 +174,7 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
               ),
             )}
           </div>
-          {navigable && <GalleryArrows onStep={go} />}
+          {navigable && <GalleryArrows onStep={step} />}
           {viewable && (
             <DialogTrigger aria-label={strings.expandImage} className="project-gallery-expand">
               <ExpandIcon />
@@ -173,10 +189,7 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
         <ImageViewer
           images={images}
           index={index}
-          onStep={(step) => {
-            leave(index, false)
-            go(step)
-          }}
+          onStep={step}
           onClose={() => view(false)}
           player={videoAt(index, { live: viewing, sizes: '100vw' })}
         />
