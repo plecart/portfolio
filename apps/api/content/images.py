@@ -109,11 +109,6 @@ class OriginalFile(ImageFieldFile):
     """L'original tel que le modèle le tient : un fichier téléversé, ou celui que le stockage
     garde déjà."""
 
-    @property
-    def stored(self) -> bool:
-        """Vrai si le stockage tient déjà ce fichier (`is_stored`)."""
-        return is_stored(self)
-
     def save(self, name: str, content: File[Any], save: bool = True) -> None:
         """Enregistre `content` sous un nom engendré : `images/<identifiant aléatoire>/original.
         <extension du format reconnu>` (décision 7).
@@ -211,7 +206,7 @@ class OriginalField(UploadValidatedField, models.ImageField):
     ) -> None:
         """Les dimensions de Django, lues dans un téléversement ; celles d'un fichier stocké restent
         celles de ses colonnes. Un champ différé n'est pas lu non plus, comme chez Django."""
-        if self.attname in instance.__dict__ and getattr(instance, self.attname).stored:
+        if self.attname in instance.__dict__ and is_stored(getattr(instance, self.attname)):
             return
         super().update_dimension_fields(instance, force, *args, **kwargs)
 

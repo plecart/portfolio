@@ -26,6 +26,7 @@ from content.models import (
     Technology,
 )
 from content.preview import MarkdownFieldsAdmin
+from content.stored_files import is_stored
 from content.videos import VideoField
 
 # Le côté de l'aperçu d'une icône dans la liste, en pixels : il tient dans une ligne de l'admin.
@@ -268,7 +269,7 @@ class GalleryInline(SortableInline[GalleryImage, Project]):
 
         Rien pour une image dont l'original n'est pas stocké : une ligne neuve, ou un fichier
         choisi dans un envoi refusé — l'aperçu apparaît après l'enregistrement (décision 3)."""
-        if not image.original.stored:
+        if not is_stored(image.original):
             return ""
         return format_html(
             '<img src="{url}" alt="{alt}" width="{side}" height="{side}" class="{preview}">',
