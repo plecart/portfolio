@@ -629,27 +629,34 @@ PACKAGE_MUTATIONS = {
     "apt-get": {"install", "upgrade", "dist-upgrade", "full-upgrade"},
     "apt": {"install", "upgrade", "dist-upgrade", "full-upgrade"},
 }
-COMMAND_SEPARATORS = {"&&", "||", ";", "|"}
+SHELL_PUNCTUATION = ";&|()"
+SHELLS = {"sh", "bash", "ash", "dash"}
 
 
 def mutates_packages(run: str) -> bool:
     """La commande d'un `RUN` installe-t-elle ou monte-t-elle des paquets du système ?
 
-    Lue comme le shell la découpe, et non par motif : chaque commande de la chaîne (`&&`, `||`,
-    `;`, `|`), ses options de tête sautées (`--mount=…` d'un `RUN`), puis son outil, par son nom de
-    fichier (`/sbin/apk`), et sa première sous-commande hors options (`apk --no-cache add`,
-    `apt-get -y install`). Une option suivie de sa valeur dans un mot à part (`apk -X <dépôt> add`)
-    n'est pas lue : la valeur passerait pour la sous-commande."""
-    lexer = shlex.shlex(run, posix=True, punctuation_chars=";&|")
+    Lue comme le shell la découpe, et non par motif : la chaîne coupée à chaque ponctuation du
+    shell (`&&`, `||`, `;`, `|`, `&`, sous-shell), l'outil cherché à toute place de chaque morceau —
+    derrière une variable (`DEBIAN_FRONTEND=… apt-get`), une enveloppe (`sudo`, `env`, `xargs`…),
+    un mot-clé (`then`, `do`) ou une accolade de groupe —, par son nom de fichier (`/sbin/apk`), puis
+    sa première sous-commande hors options (`apk --no-cache add`, `apt-get -y install`) ; la chaîne
+    passée à `sh -c` se relit de même. Une option suivie de sa valeur dans un mot à part (`apk -X
+    <dépôt> add`) n'est pas lue : la valeur passerait pour la sous-commande. Une citation non fermée
+    lève `ValueError` : le test rougit, il ne se tait pas."""
+    lexer = shlex.shlex(run, posix=True, punctuation_chars=SHELL_PUNCTUATION)
     lexer.whitespace_split = True
-    for separator, group in itertools.groupby(lexer, COMMAND_SEPARATORS.__contains__):
-        words = list(itertools.dropwhile(lambda word: word.startswith("-"), group))
-        if separator or not words:
-            continue
-        mutations = PACKAGE_MUTATIONS.get(Path(words[0]).name, set())
-        subcommand = next((word for word in words[1:] if not word.startswith("-")), None)
-        if subcommand in mutations:
-            return True
+    pieces = itertools.groupby(lexer, lambda word: set(word) <= set(SHELL_PUNCTUATION))
+    for separator, group in pieces:
+        words = [word.lstrip("{") for word in group]
+        for place, word in enumerate(words if not separator else ()):
+            following = words[place + 1 :]
+            shell_command = following[1] if following[:1] == ["-c"] and following[1:] else None
+            if Path(word).name in SHELLS and shell_command and mutates_packages(shell_command):
+                return True
+            mutations = PACKAGE_MUTATIONS.get(Path(word).name, set())
+            if next((w for w in following if not w.startswith("-")), None) in mutations:
+                return True
     return False
 
 
@@ -681,6 +688,20 @@ def package_install_stages(text: str) -> list[str | None]:
         ("apt-get dist-upgrade -y", True),
         ("apt full-upgrade", True),
         ("--mount=type=cache,target=/var/cache/apk apk add curl", True),
+        ("DEBIAN_FRONTEND=noninteractive apt-get install -y curl", True),
+        ("if true; then apk add curl; fi", True),
+        ("for p in a; do apk add $p; done", True),
+        ("sudo apk add curl", True),
+        ("env A=1 apk add curl", True),
+        ("time apk add curl", True),
+        ("command apk add curl", True),
+        ("exec apk add curl", True),
+        ("xargs apk add < liste", True),
+        ('sh -c "apk add curl"', True),
+        ("bash -c 'apt-get update && apt-get install -y curl'", True),
+        ("(apk add curl)", True),
+        ("{ apk add curl; }", True),
+        ("apk info & apk add curl", True),
         ("apk del --no-network curl", False),
         ("apk info", False),
         ("apt-get update", False),
