@@ -620,22 +620,83 @@ def test_la_ci_charge_dans_le_moteur_les_images_qu_elle_construit(job: str) -> N
 # L'étage qui installe des paquets du système, et que la CI reconstruit à chaque build : leur
 # version suit les dépôts de la distribution, qu'aucune clé de cache ne suit.
 PACKAGE_STAGE = "paquets"
-PACKAGE_INSTALL = re.compile(
-    r"^RUN\b.*\b(?:apk (?:add|upgrade)|apt-get (?:install|upgrade)|apt (?:install|upgrade))\b",
-    re.IGNORECASE,
-)
+
+# Les sous-commandes qui tirent des paquets des dépôts, par gestionnaire : installer ou monter. Un
+# retrait (`apk del`), une lecture (`apk info`) ou la mise à jour d'un index (`apt-get update`)
+# n'écrivent aucun paquet qu'un dépôt corrigerait ensuite.
+PACKAGE_MUTATIONS = {
+    "apk": {"add", "upgrade", "fix"},
+    "apt-get": {"install", "upgrade", "dist-upgrade", "full-upgrade"},
+    "apt": {"install", "upgrade", "dist-upgrade", "full-upgrade"},
+}
+COMMAND_SEPARATORS = {"&&", "||", ";", "|"}
+
+
+def mutates_packages(run: str) -> bool:
+    """La commande d'un `RUN` installe-t-elle ou monte-t-elle des paquets du système ?
+
+    Lue comme le shell la découpe, et non par motif : chaque commande de la chaîne (`&&`, `||`,
+    `;`, `|`), ses options de tête sautées (`--mount=…` d'un `RUN`), puis son outil, par son nom de
+    fichier (`/sbin/apk`), et sa première sous-commande hors options (`apk --no-cache add`,
+    `apt-get -y install`). Une option suivie de sa valeur dans un mot à part (`apk -X <dépôt> add`)
+    n'est pas lue : la valeur passerait pour la sous-commande."""
+    lexer = shlex.shlex(run, posix=True, punctuation_chars=";&|")
+    lexer.whitespace_split = True
+    for separator, group in itertools.groupby(lexer, COMMAND_SEPARATORS.__contains__):
+        words = list(itertools.dropwhile(lambda word: word.startswith("-"), group))
+        if separator or not words:
+            continue
+        mutations = PACKAGE_MUTATIONS.get(Path(words[0]).name, set())
+        subcommand = next((word for word in words[1:] if not word.startswith("-")), None)
+        if subcommand in mutations:
+            return True
+    return False
 
 
 def package_install_stages(text: str) -> list[str | None]:
-    """L'étage de chaque `RUN` du Dockerfile qui installe des paquets du système — `None` pour un
-    étage sans nom."""
+    """L'étage de chaque `RUN` du Dockerfile qui installe ou monte des paquets du système — `None`
+    pour un étage sans nom."""
     stage, stages = None, list[str | None]()
     for _, whole in dockerfile_instructions(text):
         if declaration := DOCKER_FROM.match(whole):
             stage = declaration["stage"]
-        elif PACKAGE_INSTALL.match(whole.lstrip()):
+        elif (run := re.match(r"RUN\s+(.*)", whole.lstrip(), re.IGNORECASE | re.DOTALL)) and (
+            mutates_packages(run[1])
+        ):
             stages.append(stage)
     return stages
+
+
+@pytest.mark.parametrize(
+    ("run", "mutates"),
+    [
+        ("apk add --no-cache curl", True),
+        ("apk --no-cache add curl", True),
+        ("apk -U upgrade", True),
+        ("apk upgrade --no-cache && apk add --no-cache postgresql16-client curl", True),
+        ("apk del --no-network curl && apk upgrade --no-cache", True),
+        ("/sbin/apk fix", True),
+        ("apt-get update && apt-get install --only-upgrade --yes libzstd1", True),
+        ("apt-get -y install curl", True),
+        ("apt-get dist-upgrade -y", True),
+        ("apt full-upgrade", True),
+        ("--mount=type=cache,target=/var/cache/apk apk add curl", True),
+        ("apk del --no-network curl", False),
+        ("apk info", False),
+        ("apt-get update", False),
+        ("go install -trimpath filippo.io/age/cmd/age@v1.3.2", False),
+        ("uv sync --frozen", False),
+        ("adduser -D -H app", False),
+        ("echo 'apk add curl' > /tmp/note", False),
+    ],
+)
+def test_une_installation_de_paquets_se_lit_sous_chacune_de_ses_formes(
+    run: str, mutates: bool
+) -> None:
+    """Les formes qu'un Dockerfile écrit : options avant ou après la sous-commande, chaîne de
+    commandes, chemin de l'outil, drapeaux du `RUN` — une garde par motif en laissait passer huit
+    sur quinze (relecture de la PR #319) ; et les commandes qui ne tirent rien des dépôts."""
+    assert mutates_packages(run) is mutates
 
 
 def test_les_paquets_du_systeme_s_installent_dans_l_etage_paquets() -> None:
