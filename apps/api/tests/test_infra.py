@@ -631,6 +631,8 @@ PACKAGE_MUTATIONS = {
 }
 SHELL_PUNCTUATION = ";&|()"
 SHELLS = {"sh", "bash", "ash", "dash"}
+# `-c` seul ou mêlé à d'autres drapeaux du shell (`-ec`, `-euxc`).
+SHELL_COMMAND_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 
 
 def mutates_packages(run: str) -> bool:
@@ -642,16 +644,24 @@ def mutates_packages(run: str) -> bool:
     un mot-clé (`then`, `do`) ou une accolade de groupe —, par son nom de fichier (`/sbin/apk`), puis
     sa première sous-commande hors options (`apk --no-cache add`, `apt-get -y install`) ; la chaîne
     passée à `sh -c` se relit de même. Une option suivie de sa valeur dans un mot à part (`apk -X
-    <dépôt> add`) n'est pas lue : la valeur passerait pour la sous-commande. Une citation non fermée
-    lève `ValueError` : le test rougit, il ne se tait pas."""
+    <dépôt> add`) n'est pas lue : la valeur passerait pour la sous-commande. Un argument non cité
+    qui nomme l'outil suivi d'une sous-commande (`echo apk add curl`) se lit comme une installation,
+    et une citation non fermée lève `ValueError` : dans les deux cas la garde rougit à tort plutôt
+    que de se taire."""
     lexer = shlex.shlex(run, posix=True, punctuation_chars=SHELL_PUNCTUATION)
     lexer.whitespace_split = True
+    lexer.commenters = ""  # le shell ne commente qu'en tête de mot : `p#f` n'est pas un commentaire
     pieces = itertools.groupby(lexer, lambda word: set(word) <= set(SHELL_PUNCTUATION))
     for separator, group in pieces:
         words = [word.lstrip("{") for word in group]
         for place, word in enumerate(words if not separator else ()):
             following = words[place + 1 :]
-            shell_command = following[1] if following[:1] == ["-c"] and following[1:] else None
+            flag = next(
+                (i for i, w in enumerate(following) if SHELL_COMMAND_FLAG.fullmatch(w)), None
+            )
+            shell_command = (
+                following[flag + 1] if flag is not None and following[flag + 1 :] else None
+            )
             if Path(word).name in SHELLS and shell_command and mutates_packages(shell_command):
                 return True
             mutations = PACKAGE_MUTATIONS.get(Path(word).name, set())
@@ -702,6 +712,11 @@ def package_install_stages(text: str) -> list[str | None]:
         ("(apk add curl)", True),
         ("{ apk add curl; }", True),
         ("apk info & apk add curl", True),
+        ('sh -ec "apk add curl"', True),
+        ("bash -euxc 'apt-get install -y curl'", True),
+        ('bash -o pipefail -c "apk add curl"', True),
+        ("curl -o x https://h/p#frag && apk add y", True),
+        ("echo apk add curl", True),
         ("apk del --no-network curl", False),
         ("apk info", False),
         ("apt-get update", False),
