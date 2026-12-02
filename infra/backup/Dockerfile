@@ -57,8 +57,12 @@ FROM base AS paquets
 # récent n'est pas garantie lisible par un serveur plus ancien — un test tient l'égalité. Les
 # paquets ne sont pas épinglés à une version : Alpine retire de ses dépôts celles qu'il remplace,
 # et la reconstruction suivante échouerait. L'empreinte de l'image de base et le scan tiennent ce
-# qui est installé.
-RUN apk add --no-cache postgresql16-client curl
+# qui est installé. Les paquets de l'image de base sont d'abord montés aux versions des dépôts :
+# elle peut porter un paquet corrigé depuis — `libcrypto3`, `libssl3` 3.5.9-r0 dans `alpine:3.24.3`
+# comme dans `3.24.4`, HIGH au scan de la release v1.1.0 (run 46751271174), corrigés dans les
+# dépôts (3.5.10-r0, relevé le 2026-12-02).
+RUN apk upgrade --no-cache \
+    && apk add --no-cache postgresql16-client curl
 
 # `age-keygen` sert aux tests, qui engendrent une paire à chaque lancement ; celle de la production
 # s'engendre hors du VPS, où la clé privée ne vient jamais (ADR 0007, point 2).
