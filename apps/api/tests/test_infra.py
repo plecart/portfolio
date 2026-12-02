@@ -620,7 +620,10 @@ def test_la_ci_charge_dans_le_moteur_les_images_qu_elle_construit(job: str) -> N
 # L'étage qui installe des paquets du système, et que la CI reconstruit à chaque build : leur
 # version suit les dépôts de la distribution, qu'aucune clé de cache ne suit.
 PACKAGE_STAGE = "paquets"
-PACKAGE_INSTALL = re.compile(r"^RUN\b.*\b(?:apk add|apt-get install|apt install)\b", re.IGNORECASE)
+PACKAGE_INSTALL = re.compile(
+    r"^RUN\b.*\b(?:apk (?:add|upgrade)|apt-get (?:install|upgrade)|apt (?:install|upgrade))\b",
+    re.IGNORECASE,
+)
 
 
 def package_install_stages(text: str) -> list[str | None]:

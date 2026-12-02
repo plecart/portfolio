@@ -40,14 +40,19 @@ RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/g
         -o /go/bin/caddy
 
 
-FROM caddy:2.11.9-alpine@sha256:0bbb055bda6793c999bde78b1b5ce3e89f829fb031af2cf50056ea1246559fee
+FROM caddy:2.11.9-alpine@sha256:0bbb055bda6793c999bde78b1b5ce3e89f829fb031af2cf50056ea1246559fee AS paquets
 
 # `curl` vient de l'image de base et rien ne l'appelle : la sonde de production appelle `wget`
 # (busybox), et le binaire `caddy`, statique, ne charge aucune bibliothèque. Retiré avec ce qu'il
-# tire — `libcurl`, `brotli-libs`… —, il n'apporte plus ses avis au scan. `--no-network` : un
-# retrait n'a pas besoin des dépôts, dont `apk` laisserait sinon les index dans la couche (3 Mo,
-# mesuré) ; la couche ne dépend donc que de l'image de base, et son cache ne périme rien.
-RUN apk del --no-network curl
+# tire — `libcurl`, `brotli-libs`… —, il n'apporte plus ses avis au scan. Puis les paquets restants
+# montés aux versions des dépôts d'Alpine : l'image de base peut porter un paquet corrigé depuis —
+# `libcrypto3`, `libssl3` 3.5.9-r0 et `busybox` 1.37.0-r31 dans `caddy:2.11.9-alpine`, relevés le
+# 2026-12-02, HIGH au scan, corrigés dans les dépôts. L'étage `paquets`, que la CI reconstruit à
+# chaque build sans son cache (`ci.yml`), suit ainsi les dépôts et non la date de l'image.
+RUN apk del --no-network curl \
+    && apk upgrade --no-cache
+
+FROM paquets
 
 # À la place de celui de l'image. Le sien porte `cap_net_bind_service=ep`, que la copie perd :
 # l'image tourne en root, qui ouvre le port 80 sans elle.
