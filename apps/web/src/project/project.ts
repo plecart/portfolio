@@ -57,10 +57,18 @@ export const GALLERY_SIZES = [
 
 /**
  * Le disque d'un bouton icône sur papier (spec §4.4) : 36 px, rond, `--paper`, icône `--ink-2`,
- * `--ink` au survol. « Fermer l'image » de la couche plein écran le porte, et se place à part.
+ * `--ink` au survol. « Fermer l'image » de la couche plein écran le porte, et se place à part
+ * (`CLOSE_CORNER`).
  */
 export const PAPER_BUTTON =
   'flex size-9 items-center justify-center rounded-full bg-(--paper) text-(--ink-2) transition-colors hover:text-(--ink)'
+
+/**
+ * La place d'un bouton de fermeture (spec §3.2, §4.4) : en haut à droite, à 8 px des bords ; sous
+ * 600 px, à 16 px. « Fermer la fiche » y est à 8 px des bords de l'image, et « Fermer l'image » à sa
+ * place même, que la croix ne quitte pas en ouvrant la couche (#322).
+ */
+export const CLOSE_CORNER = 'top-(--s-4) right-(--s-4) z-10 sm:top-(--s-2) sm:right-(--s-2)'
 
 /**
  * Le chemin de la fiche d'un projet.

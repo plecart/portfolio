@@ -2,7 +2,7 @@ import { DialogClose, DialogContent, DialogPortal, DialogTitle } from '@radix-ui
 import { type KeyboardEvent, type Ref, useState } from 'react'
 import { CloseIcon } from '../chrome/icons.tsx'
 import { strings } from '../strings.ts'
-import { PAPER_BUTTON, type shownImages } from './project.ts'
+import { CLOSE_CORNER, PAPER_BUTTON, type shownImages } from './project.ts'
 import { useGestures } from './useGestures.ts'
 import { useZoomView } from './useZoomView.ts'
 import { keyCommand } from './viewerKeys.ts'
@@ -24,7 +24,7 @@ type ViewerProps = {
  *
  * @param image L'élément que montre la galerie. La couche ne s'ouvre que sur une image, une vidéo
  *   ayant le plein écran de ses commandes natives (#322) ; pendant son fondu de sortie, la galerie
- *   peut déjà montrer une vidéo, dont elle montre alors l'aperçu.
+ *   peut déjà montrer une vidéo, dont la couche montre alors l'aperçu.
  * @param onClose La fermeture par un toucher du fond, hors de l'image ; Radix tient les autres.
  */
 export function ImageViewer(props: ViewerProps) {
@@ -53,8 +53,8 @@ export function ImageViewer(props: ViewerProps) {
  * précédent, au centre de la zone ; zoomé, ← → ↑ ↓ déplacent l'image. Le double clic et les touches
  * glissent ; l'image suit le reste sans retard. Une touche qui commande la couche rompt un double
  * toucher commencé (`forgetTap`). Échap et le bouton « Fermer l'image » la ferment seule aussi ; le
- * focus revient à « Agrandir l'image ». Ce bouton est à 8 px des bords, à 16 px sous 600 px : là
- * où est « Fermer la fiche », que la croix ne quitte pas en ouvrant la couche (#322).
+ * focus revient à « Agrandir l'image ». Ce bouton se place comme « Fermer la fiche »
+ * (`CLOSE_CORNER`).
  */
 function ViewerLayer({ ref, image, onClose }: ViewerProps & { ref?: Ref<HTMLDivElement> }) {
   const [zone, setZone] = useState<HTMLDivElement | null>(null)
@@ -97,10 +97,9 @@ function ViewerLayer({ ref, image, onClose }: ViewerProps & { ref?: Ref<HTMLDivE
       onKeyDown={onKeyDown}
     >
       <DialogTitle className="sr-only">{strings.imageViewer}</DialogTitle>
-      {/* Sous 600 px, à la place même de « Fermer la fiche » (`ProjectDialog`, #322). */}
       <DialogClose
         aria-label={strings.closeImage}
-        className={`absolute top-(--s-4) right-(--s-4) z-10 sm:top-(--s-2) sm:right-(--s-2) ${PAPER_BUTTON}`}
+        className={`absolute ${CLOSE_CORNER} ${PAPER_BUTTON}`}
       >
         <CloseIcon />
       </DialogClose>
