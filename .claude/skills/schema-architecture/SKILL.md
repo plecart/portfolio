@@ -53,8 +53,8 @@ l'accord.
 Le rendu du skill, `rendu/page.html`, dessine une description telle quelle : aucun code par
 projet. Le dessin se règle donc dans la description, sous les règles de style ci-dessous, et les
 variantes ne diffèrent que par lui — la colonne de chaque carte (une demi-colonne centre une
-rangée), le `span` des sections posées côte à côte, la `route` d'un lien qui doit faire un
-détour ; leur contenu reste celui de l'étape 2. La forme est résumée plus bas, « La
+rangée), le `span` des sections posées côte à côte, le nom d'un groupe posé sous ou au-dessus
+de ses cartes (`labelUnder`, `labelOver`), la `route` d'un lien qui doit faire un détour ; leur contenu reste celui de l'étape 2. La forme est résumée plus bas, « La
 description ».
 
 ### 4. Montrer les propositions — arrêt

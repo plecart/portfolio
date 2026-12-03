@@ -27,11 +27,10 @@ body { margin: 0; overflow: hidden; background: var(--bg); color: var(--ink); fo
 #cadre { position: relative; overflow: hidden; }
 .stage { position: relative; transform-origin: 0 0; }
 .stage svg.wires { position: absolute; inset: 0; overflow: visible; }
-.zone-label { position: absolute; display: flex; align-items: center; gap: 8px; font: 700 23px var(--f-hand); color: var(--ink);
+.zone-label { position: absolute; display: flex; align-items: center; gap: 8px; white-space: nowrap; font: 700 23px var(--f-hand); color: var(--ink);
   padding: 2px 8px 2px 2px; border-radius: 8px; }
 .zone-label .ico { width: 38px; height: 38px; border-radius: 10px; }
 .zone-label .ico svg { width: 27px; height: 27px; }
-.zone-label.under { white-space: nowrap; }
 .zone-label.lane { font-size: 21px; font-weight: 500; color: var(--ink-2); }
 
 .card { position: absolute; box-sizing: border-box; background: var(--paper); border-radius: 2px; padding: 14px 8px 20px;
@@ -70,7 +69,8 @@ const ICONES = /*ICONES*/;
 // Le rendu : rien ci-dessous ne connaît un projet. Les sections s'empilent de haut en bas, à écart
 // constant ; une section en contient d'autres (zones) ou des rangées de cartes (rows), placées sur
 // une grille de colonnes commune à toutes, pour que les traits verticaux restent droits.
-const L = { cw: 228, card: 186, head: 64, laneHead: 40, laneLabel: 34, rowGap: 22, pad: 14, inset: 10, gap: 24, side: 8, split: 5 };
+// LX : le retrait d'un nom de section depuis le bord de sa section.
+const LX = 12, L = { cw: 228, card: 186, head: 64, laneHead: 40, laneLabel: 34, rowGap: 22, pad: 14, inset: 10, gap: 24, side: 8, split: 5 };
 const NS = 'http://www.w3.org/2000/svg';
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -171,16 +171,22 @@ function render() {
       lab.classList.add('under');
       lab.style.top = b.under.y + 'px';
     } else {
-      lab.style.left = b.x + 12 + 'px'; lab.style.top = b.y + (b.z.icon ? 10 : 6) + 'px';
+      lab.style.left = b.x + LX + 'px'; lab.style.top = b.y + (b.z.icon ? 10 : 6) + 'px';
     }
     lab.style.background = fill;   // un trait qui passe dessous ne raye pas le nom
     stage.append(lab);
     // Un titre en en-tête plus large que son groupe se réduit juste assez pour y tenir.
-    const room = b.w - 24;
-    if (!b.under && lab.offsetWidth > room) lab.style.fontSize = parseFloat(getComputedStyle(lab).fontSize) * room / lab.offsetWidth + 'px';
+    // Seul le texte se réduit : l'icône et les marges gardent leur taille.
+    const over = lab.offsetWidth - (b.w - 2 * LX);
+    if (!b.under && over > 0) {
+      const texte = document.createRange();
+      texte.selectNodeContents(lab.lastChild);
+      const tw = texte.getBoundingClientRect().width;
+      lab.style.fontSize = parseFloat(getComputedStyle(lab).fontSize) * (tw - over) / tw + 'px';
+    }
     if (b.under) {
       // Centré sous ses cartes, sans sortir de son groupe : deux noms voisins ne se touchent pas.
-      const w = lab.offsetWidth, x = Math.min(Math.max(b.under.cx - w / 2, b.x + 12), b.x + b.w - 12 - w);
+      const w = lab.offsetWidth, x = Math.min(Math.max(b.under.cx - w / 2, b.x + LX), b.x + b.w - LX - w);
       lab.style.left = x + 'px';
       labels.push({ x, y: b.under.y, w, h: lab.offsetHeight });
     }
@@ -216,7 +222,8 @@ function render() {
         const side = l.route === 'under-side', endX = side ? B.x - 24 : b.x;
         const lo = Math.min(a.x, endX), hi = Math.max(a.x, endX);
         let yy = Math.max(A.y + A.h, B.y + B.h) + 22;
-        for (const r of labels) if (r.x < hi && r.x + r.w > lo && r.y < yy + 6 && r.y + r.h > yy - 6) yy = r.y + r.h + 10;
+        // Du plus haut au plus bas : un nom que le trait descendu rencontre ensuite est vu à son tour.
+        for (const r of [...labels].sort((p, q) => p.y - q.y)) if (r.x < hi && r.x + r.w > lo && r.y < yy + 6 && r.y + r.h > yy - 6) yy = r.y + r.h + 10;
         pts = side
           ? [{ x: a.x, y: A.y + A.h + GAP }, { x: a.x, y: yy }, { x: endX, y: yy }, { x: endX, y: b.y }, { x: B.x - GAP, y: b.y }]
           : [{ x: a.x, y: A.y + A.h + GAP }, { x: a.x, y: yy }, { x: b.x, y: yy }, { x: b.x, y: B.y + B.h + GAP }];

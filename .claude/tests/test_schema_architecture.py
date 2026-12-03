@@ -5,7 +5,7 @@ Le validateur reçoit les icônes disponibles en paramètre : les cas d'erreur s
 témoin écrit ici, sans disque ; seule la description de pacome.dev se valide contre le dossier
 d'icônes réel du skill. Chaque cas d'erreur part de `BASE`, une description valide qui porte
 chaque structure de la forme — sections côte à côte, section imbriquée, demi-colonne, secret,
-étiquette, nom posé sous des cartes —, et n'y change qu'une valeur. Les cas s'écrivent en littéraux, jamais dérivés des
+étiquette, nom posé sous ou au-dessus des cartes —, et n'y change qu'une valeur. Les cas s'écrivent en littéraux, jamais dérivés des
 constantes du script (`cycle-pr/references/tests.md`, « Le rouge se constate, il ne se suppose
 pas »).
 """
@@ -50,7 +50,11 @@ BASE: dict[str, Any] = {
                 "label": "Droite",
                 "color": "blue",
                 "span": [2, 3],
-                "rows": [[{"id": "c", "name": "C", "icon": "globe", "column": 2.5}]],
+                "labelOver": ["c"],
+                "rows": [
+                    [{"id": "c", "name": "C", "icon": "globe", "column": 2.5}],
+                    [{"id": "f", "name": "F", "icon": "globe", "column": 3}],
+                ],
             },
         ],
         {
@@ -166,7 +170,7 @@ FORMES: dict[str, dict[str, Cas]] = {
         "zone-span-chaine": Cas("zones[0][0].span", "0-1", '"0-1"'),
         "zone-span-un-seul-entier": Cas("zones[0][0].span", [0], "[0]"),
         "zone-span-booleen": Cas("zones[0][0].span", [0, True], "[0, true]"),
-        "zone-rows-chaine": Cas("zones[0][1].rows", "x", '"x"'),
+        "zone-rows-chaine": Cas("zones[1].zones[0].rows", "x", '"x"'),
         "zone-zones-chaine": Cas("zones[1].zones", "x", '"x"'),
         "zone-labelunder-chaine": Cas("zones[0][0].labelUnder", "b", '"b"'),
         "zone-labelover-chaine": Cas("zones[1].zones[0].labelOver", "d", '"d"'),
@@ -203,7 +207,7 @@ FORMES: dict[str, dict[str, Cas]] = {
         "lien-to-vide": Cas("links", [{"from": "a", "to": ""}], '""', "links[0].to"),
         "zones-vide": Cas("zones", [], "[]"),
         "cote-a-cote-vide": Cas("zones[0]", [], "[]"),
-        "rangee-vide": Cas("zones[0][1].rows[0]", [], "[]"),
+        "rangee-vide": Cas("zones[0][1].rows[1]", [], "[]"),
         "labelunder-vide": Cas("zones[0][0].labelUnder", [], "[]"),
         "labelover-vide": Cas("zones[1].zones[0].labelOver", [], "[]"),
         "columns-zero": Cas("columns", 0, "0"),
@@ -269,7 +273,7 @@ FORMES: dict[str, dict[str, Cas]] = {
         "zone-zones-vide": Cas("zones[1].zones", [], None, "zones[1]"),
     },
     "références": {
-        "id-en-double": Cas("zones[0][1].rows[0][0].id", "a", '"a"'),
+        "id-en-double": Cas("zones[0][1].rows[1][0].id", "a", '"a"'),
         "lien-vers-une-carte-inconnue": Cas(
             "links", [{"from": "a", "to": "fantome"}], '"fantome"', "links[0].to"
         ),
@@ -295,7 +299,16 @@ FORMES: dict[str, dict[str, Cas]] = {
             "zones[0][0].labelUnder", ["fantome"], '"fantome"', "zones[0][0].labelUnder[0]"
         ),
         "labelunder-carte-d-une-zone-voisine": Cas(
-            "zones[0][0].labelUnder", ["b", "c"], '"c"', "zones[0][0].labelUnder[1]"
+            "zones[1].zones[0].labelUnder", ["a"], '"a"', "zones[1].zones[0].labelUnder[0]"
+        ),
+        "labelunder-carte-d-une-rangee-superieure": Cas(
+            "zones[0][0].rows",
+            [
+                [{"id": "b", "name": "B", "icon": "vault", "column": 1}],
+                [{"id": "a", "name": "A", "icon": "keepassxc", "column": 0}],
+            ],
+            '"b"',
+            "zones[0][0].labelUnder[0]",
         ),
         "labelunder-carte-d-une-sous-zone": Cas(
             "zones[1].labelUnder", ["d"], '"d"', "zones[1].labelUnder[0]"
@@ -315,14 +328,20 @@ FORMES: dict[str, dict[str, Cas]] = {
         "labelover-carte-d-une-zone-voisine": Cas(
             "zones[1].zones[0].labelOver", ["a"], '"a"', "zones[1].zones[0].labelOver[0]"
         ),
-        "labelover-carte-d-une-sous-zone": Cas(
-            "zones[1].labelOver", ["d"], '"d"', "zones[1].labelOver[0]"
-        ),
         "labelover-en-double": Cas(
             "zones[1].zones[0].labelOver", ["d", "d"], '"d"', "zones[1].zones[0].labelOver[1]"
         ),
         # Le nom se pose dessous ou dessus, jamais les deux.
-        "labelover-avec-labelunder": Cas("zones[0][0].labelOver", ["a"], None),
+        "labelover-avec-labelunder": Cas(
+            "zones[0][1].labelUnder", ["f"], None, "zones[0][1].labelOver"
+        ),
+        "labelover-carte-d-une-rangee-inferieure": Cas(
+            "zones[0][1].labelOver", ["f"], '"f"', "zones[0][1].labelOver[0]"
+        ),
+        # Un nom à icône est plus haut que la ligne réservée au-dessus des cartes.
+        "labelover-dans-une-zone-a-icone": Cas(
+            "zones[0][1].icon", "globe", None, "zones[0][1].labelOver"
+        ),
     },
     "secret sans gestionnaire": {
         "secret-sans-secretmanager": Cas("secretManager", RETIREE, None, f"{CARTE_D}.secret"),
@@ -338,8 +357,8 @@ def test_une_forme_d_erreur_rend_une_erreur_au_chemin_du_champ_fautif(cas: Cas) 
 
     Population : la forme verrouillée de la description — 6 objets (racine, `secretManager`,
     zone, carte, `sticker`, lien), 26 champs dont 15 requis, 2 contenants positionnels (entrée,
-    rangée) — et les contraintes qui lient ses champs. **112 formes**, une par cas de `FORMES`
-    (`labelUnder` et `labelOver` ajoutés le 2026-12-03, 15 formes) :
+    rangée) — et les contraintes qui lient ses champs. **114 formes**, une par cas de `FORMES`
+    (`labelUnder` et `labelOver` ajoutés le 2026-12-03, 17 formes) :
 
     - champ requis manquant : 15, un par champ requis ;
     - champ d'un autre type : 36 — un par champ (26), le booléen là où un entier est attendu
@@ -362,8 +381,12 @@ def test_une_forme_d_erreur_rend_une_erreur_au_chemin_du_champ_fautif(cas: Cas) 
     - `id` en double, lien vers ou depuis une carte inconnue, lien d'une carte vers elle-même,
       lien qui répète le `from` et le `to` d'un lien précédent : 5 ;
     - nom posé, `labelUnder` puis `labelOver` : un élément qui n'est pas une chaîne, l'id d'aucune
-      carte, d'une carte d'une zone voisine ou d'une sous-zone — pas des rangées de la zone —, ou
-      déjà cité, 5 chacun ; les deux champs dans une même zone, 1 : 11 ;
+      carte, d'une carte d'une zone voisine ou d'une sous-zone — pas des rangées de la zone —,
+      d'une carte qui n'est pas de la dernière rangée (`labelUnder`) ou de la première
+      (`labelOver`), ou déjà cité, 6 pour `labelUnder` et 5 pour `labelOver`, sans la carte d'une
+      sous-zone, refusée par le même code que pour `labelUnder` — les zones à sous-zones de `BASE`
+      ont une icône, que `labelOver` refuse ; les deux champs dans une même zone, 1 ; `labelOver` dans une zone à
+      icône, 1 : 13 ;
     - `secret` sans `secretManager` : 1.
 
     Chaque cas rend **une** erreur, au chemin exact, dont le message nomme la valeur fautive.
@@ -391,10 +414,10 @@ def test_les_cas_d_erreur_comptent_les_formes_de_leur_docstring() -> None:
         "zones côte à côte": 2,
         "zone sans contenu": 3,
         "références": 5,
-        "nom posé sur des cartes": 11,
+        "nom posé sur des cartes": 13,
         "secret sans gestionnaire": 1,
     }
-    assert len(CAS) == 112
+    assert len(CAS) == 114
 
 
 def test_les_tables_de_la_forme_comptent_les_champs_de_la_docstring() -> None:
@@ -497,7 +520,8 @@ VALIDES: dict[str, dict[str, Any]] = {
         "zones": [{"label": "Serveur", "color": "grey", "rows": [[carte("a", 0), carte("b", 1)]]}],
         "links": [{"from": "a", "to": "b"}, {"from": "b", "to": "a", "route": "under"}],
     },
-    # Le nom posé sous deux cartes de la zone, et un lien qui arrive par le flanc de sa cible.
+    # Le nom posé sous deux cartes de la dernière rangée, et un lien qui arrive par le flanc de sa
+    # cible.
     "nom-sous-les-cartes-et-route-par-le-flanc": {
         "intro": "Un nom de groupe sous ses cartes.",
         "columns": 3,
@@ -505,8 +529,8 @@ VALIDES: dict[str, dict[str, Any]] = {
             {
                 "label": "Serveur",
                 "color": "grey",
-                "labelUnder": ["a", "b"],
-                "rows": [[carte("a", 0), carte("b", 1)], [carte("c", 2)]],
+                "labelUnder": ["b", "c"],
+                "rows": [[carte("a", 1)], [carte("b", 0), carte("c", 2)]],
             }
         ],
         "links": [{"from": "a", "to": "c", "route": "under-side"}],
