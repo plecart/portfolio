@@ -27,35 +27,36 @@ body { margin: 0; overflow: hidden; background: var(--bg); color: var(--ink); fo
 #cadre { position: relative; overflow: hidden; }
 .stage { position: relative; transform-origin: 0 0; }
 .stage svg.wires { position: absolute; inset: 0; overflow: visible; }
-.zone-label { position: absolute; display: flex; align-items: center; gap: 8px; font: 700 22px var(--f-hand); color: var(--ink);
+.zone-label { position: absolute; display: flex; align-items: center; gap: 8px; font: 700 23px var(--f-hand); color: var(--ink);
   padding: 2px 8px 2px 2px; border-radius: 8px; }
-.zone-label .ico { width: 36px; height: 36px; border-radius: 9px; }
-.zone-label .ico svg { width: 24px; height: 24px; }
-.zone-label.lane { font-size: 16px; font-weight: 500; color: var(--ink-2); }
+.zone-label .ico { width: 38px; height: 38px; border-radius: 10px; }
+.zone-label .ico svg { width: 27px; height: 27px; }
+.zone-label.under { white-space: nowrap; }
+.zone-label.lane { font-size: 21px; font-weight: 500; color: var(--ink-2); }
 
-.card { position: absolute; box-sizing: border-box; background: var(--paper); border-radius: 2px; padding: 18px 12px 14px;
+.card { position: absolute; box-sizing: border-box; background: var(--paper); border-radius: 2px; padding: 14px 8px 20px;
   box-shadow: 0 1px 2px rgba(42,38,34,.08), 0 4px 12px rgba(42,38,34,.12); display: grid; gap: 6px; }
 /* Le scotch, centré sur le bord haut d'une carte ou d'une étiquette. */
 .card::before, .sticker::before { content: ""; position: absolute; left: 50%; background: var(--tape); opacity: .9; }
 .card::before { top: -9px; width: 54px; height: 18px; transform: translateX(-50%) rotate(var(--tilt, -2deg)); }
-.card .head { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.card .head { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .ico { width: 34px; height: 34px; flex: none; border-radius: 9px; background: var(--badge); display: grid; place-items: center;
   box-shadow: inset 0 0 0 1px rgba(42,38,34,.10); }
 .ico svg { width: 22px; height: 22px; }
-.card .ico { width: 56px; height: 56px; border-radius: 14px; }
-.card .ico svg { width: 38px; height: 38px; }
-.card .t { font: 800 16px/1.2 var(--f-body); text-wrap: balance; }
+.card .ico { width: 62px; height: 62px; border-radius: 15px; }
+.card .ico svg { width: 44px; height: 44px; }
+.card .t { font: 800 21px/1.15 var(--f-body); text-wrap: balance; }
 /* Le logo du gestionnaire de secrets, posé sur ce qui détient un jeton ou une clé dont il garde la copie ; son titre dit lequel. */
-.kp { width: 30px; height: 30px; border-radius: 8px; background: var(--badge); display: inline-grid; place-items: center;
+.kp { width: 38px; height: 38px; border-radius: 8px; background: var(--badge); display: inline-grid; place-items: center;
   box-shadow: inset 0 0 0 1px rgba(42,38,34,.12); }
-.kp svg { width: 20px; height: 20px; }
+.kp svg { width: 26px; height: 26px; }
 .card .kp { position: absolute; top: 8px; right: 8px; }
 /* L'étiquette d'un service tiers que la carte appelle, scotchée sur son coin bas-droit, sans flèche. */
 .sticker { position: absolute; right: -22px; bottom: -12px; z-index: 1; display: flex; align-items: center; gap: 5px;
-  padding: 3px 9px 3px 7px; background: var(--paper); font: 700 14px var(--f-hand); transform: rotate(-3deg);
+  padding: 3px 9px 3px 7px; background: var(--paper); font: 700 18px var(--f-hand); transform: rotate(-3deg);
   box-shadow: 0 1px 2px rgba(42,38,34,.10), 0 3px 8px rgba(42,38,34,.16); }
 .sticker::before { top: -6px; width: 30px; height: 12px; transform: translateX(-50%) rotate(5deg); }
-.sticker svg { width: 17px; height: 17px; }
+.sticker svg { width: 22px; height: 22px; }
 </style>
 
 <div id="carre"><div id="cadre"><div class="stage" id="stage"></div></div></div>
@@ -69,7 +70,7 @@ const ICONES = /*ICONES*/;
 // Le rendu : rien ci-dessous ne connaît un projet. Les sections s'empilent de haut en bas, à écart
 // constant ; une section en contient d'autres (zones) ou des rangées de cartes (rows), placées sur
 // une grille de colonnes commune à toutes, pour que les traits verticaux restent droits.
-const L = { cw: 230, card: 180, head: 64, rowGap: 30, pad: 24, inset: 14, gap: 40, side: 28, split: 6 };
+const L = { cw: 228, card: 186, head: 64, laneHead: 40, laneLabel: 34, rowGap: 22, pad: 14, inset: 10, gap: 24, side: 8, split: 5 };
 const NS = 'http://www.w3.org/2000/svg';
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -117,7 +118,8 @@ function render() {
     const left = c0 === parent.span[0] ? parent.x + L.inset : x0 + c0 * L.cw + L.split;
     const right = c1 === parent.span[1] ? parent.x + parent.w - L.inset : x0 + (c1 + 1) * L.cw - L.split;
     const box = { z, level, span: [c0, c1], x: left, y, w: right - left };
-    let cur = y + L.head;
+    // Un groupe dont le nom se pose sous des cartes (`labelUnder`) n'a pas d'en-tête.
+    let cur = y + (z.labelUnder ? L.pad : z.icon ? L.head : L.laneHead);
     for (const row of z.rows || []) {
       const h = Math.max(...row.map(c => nodes[c.id].offsetHeight));
       for (const c of row) {
@@ -126,6 +128,13 @@ function render() {
         cards[c.id] = { x, y: cur, w: n.offsetWidth, h: n.offsetHeight };
       }
       cur += h + L.rowGap;
+    }
+    // Son nom : une ligne, centrée sous ces cartes ; le groupe s'allonge s'il le faut pour le contenir.
+    if (z.labelUnder) {
+      const cs = z.labelUnder.map(id => cards[id]);
+      const lo = Math.min(...cs.map(c => c.x)), hi = Math.max(...cs.map(c => c.x + c.w));
+      box.under = { cx: (lo + hi) / 2, y: Math.max(...cs.map(c => c.y + c.h)) + 6 };
+      cur = Math.max(cur, box.under.y + L.laneLabel + L.rowGap);
     }
     const zones = z.zones || [];
     for (const e of zones) cur = band(e, cur, level + 1, box) + L.pad;
@@ -148,16 +157,27 @@ function render() {
   const svg = document.createElementNS(NS, 'svg');
   svg.classList.add('wires'); svg.setAttribute('width', W); svg.setAttribute('height', H);
   stage.prepend(svg);
-  const rc = rough.svg(svg), seed = 7;
+  const rc = rough.svg(svg), seed = 7, labels = [];
   for (const b of boxes.sort((a, c) => a.level - c.level)) {
     const fill = css('--z-' + b.z.color);
     svg.append(rc.rectangle(b.x, b.y, b.w, b.h, { seed, roughness: 1.3, stroke: css('--line'), strokeWidth: 1.5, fill, fillStyle: 'solid' }));
     const lab = el('div', 'zone-label' + (b.z.icon ? '' : ' lane'));
     if (b.z.icon) lab.append(icone(b.z.icon));
     lab.append(b.z.label);
-    lab.style.left = b.x + 12 + 'px'; lab.style.top = b.y + (b.z.icon ? 10 : 12) + 'px';
+    if (b.under) {
+      lab.classList.add('under');
+      lab.style.top = b.under.y + 'px';
+    } else {
+      lab.style.left = b.x + 12 + 'px'; lab.style.top = b.y + (b.z.icon ? 10 : 6) + 'px';
+    }
     lab.style.background = fill;   // un trait qui passe dessous ne raye pas le nom
     stage.append(lab);
+    if (b.under) {
+      // Centré sous ses cartes, sans sortir de son groupe : deux noms voisins ne se touchent pas.
+      const w = lab.offsetWidth, x = Math.min(Math.max(b.under.cx - w / 2, b.x + 12), b.x + b.w - 12 - w);
+      lab.style.left = x + 'px';
+      labels.push({ x, y: b.under.y, w, h: lab.offsetHeight });
+    }
   }
 
   // 3. Les liens : des courbes douces, la pointe dans l'axe de leur fin. Entre deux rangées, un lien
@@ -184,15 +204,22 @@ function render() {
     const A = cards[l.from], B = cards[l.to], a = center(A), b = center(B);
     if (l.route) {
       let pts;
-      if (l.route === 'under') {
-        const yy = Math.max(A.y + A.h, B.y + B.h) + 22;
-        pts = [{ x: a.x, y: A.y + A.h + GAP }, { x: a.x, y: yy }, { x: b.x, y: yy }, { x: b.x, y: B.y + B.h + GAP }];
+      if (l.route === 'under' || l.route === 'under-side') {
+        // Sous les cartes, et sous tout nom de groupe que le trait croiserait ; « under-side » arrive
+        // par le flanc gauche de la cible, ce qui laisse libre le dessous de celle-ci.
+        const side = l.route === 'under-side', endX = side ? B.x - 24 : b.x;
+        const lo = Math.min(a.x, endX), hi = Math.max(a.x, endX);
+        let yy = Math.max(A.y + A.h, B.y + B.h) + 22;
+        for (const r of labels) if (r.x < hi && r.x + r.w > lo && r.y < yy + 6 && r.y + r.h > yy - 6) yy = r.y + r.h + 10;
+        pts = side
+          ? [{ x: a.x, y: A.y + A.h + GAP }, { x: a.x, y: yy }, { x: endX, y: yy }, { x: endX, y: b.y }, { x: B.x - GAP, y: b.y }]
+          : [{ x: a.x, y: A.y + A.h + GAP }, { x: a.x, y: yy }, { x: b.x, y: yy }, { x: b.x, y: B.y + B.h + GAP }];
       } else {
         const left = l.route === 'left', mx = left ? L.side / 2 : W - L.side / 2, ex = r => left ? r.x - GAP : r.x + r.w + GAP;
         pts = [{ x: ex(A), y: a.y }, { x: mx, y: a.y }, { x: mx, y: b.y }, { x: ex(B), y: b.y }];
       }
       draw(rounded(pts));
-      tip(pts[3], pts[2]);
+      tip(pts.at(-1), pts.at(-2));
     } else if (Math.abs(b.y - a.y) > (A.h + B.h) / 2) {
       // Rangées différentes : de bas en haut ou de haut en bas, décalé du scotch qui coiffe chaque carte.
       const dir = Math.sign(b.y - a.y), s = Math.sign(b.x - a.x);
@@ -211,8 +238,8 @@ function render() {
     }
   }
 
-  // Le schéma tient dans 92 % du carré, à son échelle.
-  const side = Math.min(innerWidth, innerHeight), s = Math.min(side * .92 / W, side * .92 / H), cadre = document.getElementById('cadre');
+  // Le schéma tient dans 97 % du carré, à son échelle.
+  const side = Math.min(innerWidth, innerHeight), s = Math.min(side * .97 / W, side * .97 / H), cadre = document.getElementById('cadre');
   stage.style.transform = `scale(${s})`;
   cadre.style.width = W * s + 'px'; cadre.style.height = H * s + 'px';
 }

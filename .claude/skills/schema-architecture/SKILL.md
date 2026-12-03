@@ -101,7 +101,9 @@ de nouveau. L'auteur dépose ensuite l'image dans la galerie de la fiche, depuis
 ## Les règles de style
 
 Validées sur le schéma de pacome.dev le 2026-11-03 (version 13), l'étiquette décidée le
-2026-11-07 (PR #241) ; elles valent pour tout projet.
+2026-11-07 (PR #241), le rendu dense — texte d'environ 13 à 14 px et icônes deux fois plus
+grandes une fois l'image affichée à 660 px dans la galerie, dessin sur 97 % du carré — le
+2026-12-03 ; elles valent pour tout projet.
 
 - **Le nom de l'outil** sur chaque carte, sans description.
 - **Le logo officiel** quand l'outil en a un ; une icône neutre (Lucide) sinon.
@@ -112,9 +114,12 @@ Validées sur le schéma de pacome.dev le 2026-11-03 (version 13), l'étiquette 
 - **Aucun texte sur les flèches**, et **jamais de valeur de secret** : le champ `secret` d'une
   carte dit *quel* secret le gestionnaire garde, jamais sa valeur.
 - **Les rangées centrées** : une carte se pose à une demi-colonne pour centrer sa rangée.
-- **Les noms de section en haut à gauche** de leur section.
-- **Des flèches courbes qui évitent les scotchs** : le rendu les trace ainsi ; `route` (`left`,
-  `right`, `under`) fait faire un détour à un lien qui traverserait une carte.
+- **Les noms de section en haut à gauche** de leur section ; un groupe dont l'en-tête gaspillerait
+  une bande pose son nom sur une ligne, centré sous des cartes de ses rangées (`labelUnder`).
+- **Des flèches courbes qui évitent les scotchs**, et qu'aucun nom ne coupe : le rendu les trace
+  ainsi ; `route` (`left`, `right`, `under`, `under-side`) fait faire un détour à un lien qui
+  traverserait une carte, et `under-side` arrive par le flanc de sa cible pour laisser libre son
+  dessous.
 
 ## La description
 

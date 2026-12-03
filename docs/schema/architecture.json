@@ -65,13 +65,14 @@
             {
               "label": "Répondre aux visites",
               "color": "lane",
+              "labelUnder": ["caddy"],
               "rows": [
                 [
                   {
                     "id": "cfd",
                     "name": "Connecteur Cloudflare",
                     "icon": "cloudflare",
-                    "column": 0.5,
+                    "column": 0,
                     "secret": "le jeton du Tunnel"
                   },
                   {"id": "caddy", "name": "Caddy", "icon": "caddy", "column": 1.5},
@@ -79,7 +80,7 @@
                     "id": "api",
                     "name": "Django",
                     "icon": "django",
-                    "column": 2.5,
+                    "column": 3,
                     "secret": "le jeton R2 des images",
                     "sticker": {"name": "Sentry", "icon": "sentry"}
                   }
@@ -91,6 +92,7 @@
                 "label": "Préparer les images",
                 "color": "lane",
                 "span": [0, 1],
+                "labelUnder": ["redis"],
                 "rows": [
                   [
                     {
@@ -109,6 +111,7 @@
                 "label": "Garder les données",
                 "color": "lane",
                 "span": [2, 3],
+                "labelUnder": ["pg"],
                 "rows": [
                   [
                     {"id": "pg", "name": "PostgreSQL", "icon": "postgresql", "column": 2},
@@ -139,10 +142,10 @@
     {"from": "api", "to": "redis"},
     {"from": "redis", "to": "worker"},
     {"from": "worker", "to": "r2m", "route": "left"},
-    {"from": "worker", "to": "pg", "route": "under"},
+    {"from": "worker", "to": "pg", "route": "under-side"},
     {"from": "api", "to": "pg"},
     {"from": "backup", "to": "pg"},
-    {"from": "backup", "to": "r2b"},
+    {"from": "backup", "to": "r2b", "route": "right"},
     {"from": "backup", "to": "hc", "route": "right"},
     {"from": "api", "to": "r2m"}
   ]
