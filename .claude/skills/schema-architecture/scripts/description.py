@@ -23,7 +23,9 @@ répétée dans un même objet :
   de zones côte à côte ne se chevauchent pas ; sans `span`, une zone prend le span effectif de
   sa parente, la grille au premier niveau ; `rows` (optionnel), liste de rangées, chacune une
   liste non vide de cartes ; `zones` (optionnel), liste d'entrées ; `rows` ou `zones` non vide,
-  l'un au moins ;
+  l'un au moins ; `labelUnder` (optionnel), liste non vide d'`id`, sans doublon, de cartes des
+  `rows` de la zone — pas de ses sous-zones : le rendu pose alors le nom de la zone sur une ligne,
+  centré sous ces cartes, au lieu d'un en-tête ;
 - carte : `id`, chaîne non vide, unique dans la description ; `name`, chaîne non vide ; `icon`,
   icône ; `column`, nombre multiple de 0,5, dans la grille `[0, columns - 1]` et dans le span
   effectif de sa zone ; `secret` (optionnel), chaîne non vide, qui demande un `secretManager` ;
@@ -31,7 +33,9 @@ répétée dans un même objet :
   sur elle sans flèche ;
 - lien : `from` et `to`, deux `id` de cartes existantes, différents — une paire qu'aucun autre lien
   ne répète, dans le même sens et quelle que soit sa route : `a → b` et `b → a` sont deux liens ;
-  `route` (optionnel), l'une de `ROUTES`.
+  `route` (optionnel), l'une de `ROUTES` : `left` et `right` contournent par un bord du dessin,
+  `under` passe sous les deux cartes et remonte sous la cible, `under-side` passe dessous puis
+  arrive par le flanc gauche de la cible, ce qui laisse libre le dessous de celle-ci.
 
 Une icône est le nom, sans extension, d'un SVG de `icones/simple-icons/` ou de `icones/lucide/`,
 dans le dossier du skill — d'un seul des deux : le rendu n'a jamais à choisir. Les bornes de la
@@ -66,11 +70,19 @@ NEUTRES = "lucide"
 JEUX_D_ICONES = (LOGOS, NEUTRES)
 COULEURS_DES_LOGOS = "couleurs.json"
 COULEURS = ("gold", "blue", "orange", "red", "green", "grey", "lane")
-ROUTES = ("left", "right", "under")
+ROUTES = ("left", "right", "under", "under-side")
 # Les clés de chaque objet de la description, chacune requise ou non.
 RACINE = {"intro": True, "columns": True, "secretManager": False, "zones": True, "links": False}
 MARQUE = {"name": True, "icon": True}
-ZONE = {"label": True, "color": True, "icon": False, "span": False, "rows": False, "zones": False}
+ZONE = {
+    "label": True,
+    "color": True,
+    "icon": False,
+    "span": False,
+    "rows": False,
+    "zones": False,
+    "labelUnder": False,
+}
 CARTE = {"id": True, "name": True, "icon": True, "column": True, "secret": False, "sticker": False}
 LIEN = {"from": True, "to": True, "route": False}
 
@@ -400,15 +412,36 @@ class Passe:
         # Le span effectif : sans span, celui de la parente ; un span invalide, qui porte déjà
         # son erreur, ne borne rien.
         effectif = span if "span" in zone else parente
+        siennes: set[str] = set()
         for i, rangee in enumerate(self.lire(zone, chemin, "rows", LISTE) or []):
             sous = f"{chemin}.rows[{i}]"
             for j, carte in enumerate(self.verifier(rangee, sous, LISTE_NON_VIDE) or []):
-                self.carte(carte, f"{sous}[{j}]", effectif)
+                identifiant = self.carte(carte, f"{sous}[{j}]", effectif)
+                if identifiant is not None:
+                    siennes.add(identifiant)
+        self.nom_sous(zone, chemin, siennes)
         zones = self.lire(zone, chemin, "zones", LISTE) or []
         self.entrees(zones, champ(chemin, "zones"), effectif)
         if all(zone.get(cle, []) == [] for cle in ("rows", "zones")):
             self.signaler(chemin, "zone sans rows ni zones non vides")
         return span
+
+    def nom_sous(self, zone: Mapping[str, object], chemin: str, siennes: Collection[str]) -> None:
+        """Vérifie le champ `labelUnder`, s'il est présent : des `id`, sans doublon, de cartes
+        des rangées de la zone — `siennes` —, sous lesquelles le rendu pose son nom."""
+        cle = champ(chemin, "labelUnder")
+        cites: set[str] = set()
+        for i, valeur in enumerate(self.lire(zone, chemin, "labelUnder", LISTE_NON_VIDE) or []):
+            identifiant = self.verifier(valeur, f"{cle}[{i}]", TEXTE)
+            if identifiant is None:
+                continue
+            if identifiant in cites:
+                self.refuser(f"{cle}[{i}]", "id déjà cité", identifiant)
+            elif identifiant not in siennes:
+                self.refuser(
+                    f"{cle}[{i}]", "attendu l'id d'une carte des rangées de la zone", identifiant
+                )
+            cites.add(identifiant)
 
     def span(
         self, zone: Mapping[str, object], chemin: str, parente: Bornes | None
@@ -430,11 +463,12 @@ class Passe:
         self.refuser(champ(chemin, "span"), motif, valeur)
         return None
 
-    def carte(self, valeur: object, chemin: str, span: Bornes | None) -> None:
-        """Lit une carte d'une zone de span effectif `span` — `None` s'il est invalide."""
+    def carte(self, valeur: object, chemin: str, span: Bornes | None) -> str | None:
+        """Lit une carte d'une zone de span effectif `span` — `None` s'il est invalide. Rend
+        l'`id` de la carte s'il est une chaîne non vide, même déjà porté ; sinon `None`."""
         carte = self.ouvrir(valeur, chemin, CARTE)
         if carte is None:
-            return
+            return None
         identifiant = self.lire(carte, chemin, "id", TEXTE)
         if identifiant in self.cartes:
             self.refuser(
@@ -448,6 +482,7 @@ class Passe:
         if self.lire(carte, chemin, "secret", TEXTE) is not None and not self.gestionnaire:
             self.signaler(champ(chemin, "secret"), "secret sans secretManager à la racine")
         self.marque(carte, chemin, "sticker")
+        return identifiant
 
     def colonne(self, carte: Mapping[str, object], chemin: str, span: Bornes | None) -> None:
         """Vérifie la colonne d'une carte : un multiple de 0,5, dans la grille, dans `span`."""
