@@ -72,26 +72,31 @@ function useDirectionKeys(listening: boolean, onStep: (step: number) => void) {
  * commandes, et « Agrandir l'image » n'existe pas sur elle — son plein écran est celui de ses
  * commandes natives (#322) ; lancée, elle ne se balaie plus. La galerie tient les vidéos lancées
  * (`useVideoPlaybacks`) : leur `<video>` reste montée d'un élément à l'autre, et une vidéo quittée
- * est en pause, à son instant.
+ * est en pause, à son instant. Tant que la vidéo montrée joue, les flèches se retirent, comme les
+ * commandes d'un lecteur, et reviennent d'un coup à sa pause ou à sa fin, jamais au pointeur
+ * (#322) ; ← et → changent toujours d'élément hors d'elle.
  *
  * Ouverte depuis sa carte, la photo de la carte s'y change en fondu en sa première image pendant le
  * vol ; sur le retour, elle garde l'image choisie, sur laquelle la photo réapparaît en fondu — sauf
  * quand son cadre ne montre que la couverture (`useChoreography`, spec §4.6).
  *
  * @param gallery Les images du projet, prêtes ou non.
- * @param open La fiche est ouverte ; fermée, elle ferme la couche avec elle.
+ * @param open La fiche est ouverte ; fermée, elle ferme la couche avec elle, et ne suit plus les
+ *   lectures de ses vidéos.
  */
 export function ProjectGallery({ gallery, open }: { gallery: Project['gallery']; open: boolean }) {
   const { images, coverOnly } = shownImages(gallery)
   const [viewing, setViewing] = useState(false)
   if (viewing && !open) setViewing(false)
   const { index, turn, navigable } = useImageIndex(images.length)
-  const { playbacks, launch } = useVideoPlaybacks()
+  const { playbacks, playing, launch, follow } = useVideoPlaybacks()
   const viewable = images.length > 0
   // L'élément montré est une image : la couche l'agrandit.
   const expandable = viewable && !images[index].video
   // L'élément montré est une vidéo lancée : elle ne se balaie plus.
   const launched = playbacks.has(index)
+  // Les flèches, sauf quand l'élément montré est la vidéo qui joue.
+  const arrowsShown = navigable && playing !== index
 
   useDirectionKeys(navigable && open && !viewing, turn)
   const swipe = useSwipe(turn)
@@ -122,6 +127,9 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
                   launched={playbacks.has(position)}
                   live={open && position === index}
                   onLaunch={() => launch(position)}
+                  // Fermée, la fiche ne suit plus ses lectures : la pause qu'impose sa fermeture
+                  // ne ramène pas les flèches pendant son retour (§4.6).
+                  onPlaying={(plays) => open && follow(position, plays)}
                   inert={position !== index}
                 />
               ) : (
@@ -138,7 +146,7 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
               ),
             )}
           </div>
-          {navigable && <GalleryArrows onStep={turn} />}
+          {arrowsShown && <GalleryArrows onStep={turn} />}
           {expandable && (
             <DialogTrigger aria-label={strings.expandImage} className="project-gallery-expand">
               <ExpandIcon />
