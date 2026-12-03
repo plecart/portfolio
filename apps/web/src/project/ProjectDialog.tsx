@@ -10,11 +10,13 @@ import { useChoreography } from './useChoreography.ts'
 
 /**
  * Le bouton de fermeture (spec §3.2) : une pastille posée sur la photo (`project.css`, #322), à 8 px
- * du coin du panneau. Sur téléphone il reste visible pendant que le panneau défile ; au-dessus de ce
- * qui défile sous lui, y compris des post-its et des rubans, que leur rotation fait peindre après
- * lui.
+ * du coin du panneau. Sur téléphone il reste visible pendant que le panneau défile, à 8 px des bords
+ * de l'image — les 8 px de marge du panneau en plus —, aligné sur la flèche droite et « Agrandir
+ * l'image » ; au-dessus de ce qui défile sous lui, y compris des post-its et des rubans, que leur
+ * rotation fait peindre après lui.
  */
-const CLOSE_CLASSES = 'project-close fixed top-(--s-2) right-(--s-2) z-10 sm:absolute'
+const CLOSE_CLASSES =
+  'project-close fixed top-(--s-4) right-(--s-4) z-10 sm:absolute sm:top-(--s-2) sm:right-(--s-2)'
 
 /**
  * Rend le focus à la carte d'un projet, que son `href` désigne (spec §3.2). Une carte encore dans la

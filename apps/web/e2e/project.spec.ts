@@ -598,7 +598,11 @@ test('le panneau : papier, ombre soulevée, z-index 30, sans voile', async ({ pa
 })
 
 // Sa teinte, celle des pastilles posées sur la photo : `project-gallery.spec.ts`.
-test('« Fermer la fiche » : 36 px, en haut à droite, à 8 px des bords, disque', async ({ page }) => {
+test('« Fermer la fiche » : 36 px, en haut à droite, à 8 px des bords, disque', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'sous 600 px, il s’aligne sur l’image : test suivant')
   await openFromTable(page, PROJECTS)
   const box = (await panel(page).boundingBox())!
 
@@ -610,6 +614,26 @@ test('« Fermer la fiche » : 36 px, en haut à droite, à 8 px des bords, disqu
   )
   expect(parseFloat(radius)).toBeGreaterThanOrEqual(button.width / 2)
   expect(await closeButton(page).locator('svg').boundingBox()).toMatchObject({ width: 20, height: 20 })
+})
+
+test('sous 600 px, « Fermer la fiche » est à 8 px des bords de l’image, aligné sur « Image suivante » et « Agrandir l’image »', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'téléphone seulement')
+  await arriveAt(page, { gallery: TWO_IMAGES })
+  const frame = (await panel(page).locator('.project-gallery-frame').boundingBox())!
+  const right = async (locator: Locator) => {
+    const { x, width } = (await locator.boundingBox())!
+    return x + width
+  }
+
+  const button = (await closeButton(page).boundingBox())!
+
+  expect(button.y).toBe(frame.y + 8)
+  expect(await right(closeButton(page))).toBe(frame.x + frame.width - 8)
+  expect(await right(nextImage(page))).toBe(await right(closeButton(page)))
+  expect(await right(expandButton(page))).toBe(await right(closeButton(page)))
 })
 
 test.describe('les dimensions de spec §3.2', () => {
