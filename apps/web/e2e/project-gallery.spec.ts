@@ -612,6 +612,25 @@ test.describe('une vidéo (#291)', () => {
     await expect(video).not.toHaveAttribute('controlslist')
   })
 
+  test('ses sous-titres sont une piste « captions » en français, proposée sans être affichée', async ({
+    page,
+  }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    await launchVideo(page)
+
+    const track = await galleryVideo(page).evaluate(({ textTracks }: HTMLVideoElement) => {
+      const { kind, language, label, mode } = textTracks[0]
+      return { count: textTracks.length, kind, language, label, mode }
+    })
+    expect(track).toEqual({
+      count: 1,
+      kind: 'captions',
+      language: 'fr',
+      label: 'Français',
+      mode: 'disabled',
+    })
+  })
+
   test('un clic sur l’aperçu, hors du bouton, la lance aussi, sans ouvrir le plein écran ; le bouton reste le seul arrêt du clavier', async ({
     page,
   }) => {
