@@ -155,22 +155,23 @@ def init_sentry(dsn: "SecretStr", debug: bool, transport: "Transport | None" = N
     Ce qui part avec une erreur s'écrit en entier dans `data_collection` (`DATA_COLLECTION`),
     chaque catégorie nommée : une catégorie omise prendrait son défaut, qui l'ouvre (`_resolve`,
     `sentry_sdk/data_collection.py`, 3.0.2). Toutes sont fermées, sauf le contexte de code source,
-    5 lignes autour de chaque ligne d'une trace (`frame_context_lines`). Ni identité ni adresse IP
-    (`user_info`) : ni l'utilisateur connecté (`_set_user_info`,
+    5 lignes de part et d'autre de chaque ligne d'une trace (`frame_context_lines`). Ni identité
+    ni adresse IP (`user_info`) : ni l'utilisateur connecté (`_set_user_info`,
     `sentry_sdk/integrations/django/__init__.py`), ni `REMOTE_ADDR` (`_get_environ`,
     `sentry_sdk/integrations/wsgi.py`). Ni cookie, ni en-tête, ni paramètre d'URL : `cookies`,
     `http_headers.request` et `url_query_params` en mode `off`, qui n'en garde aucun
     (`_apply_key_value_collection_filtering`). Une liste de refus ne masquerait que les noms
-    qu'elle sait sensibles, et laisserait passer `CF-Connecting-IP`, l'adresse du visiteur que
-    Cloudflare transmet à l'origine (doc Cloudflare, « HTTP request headers »), comme le nom
-    qu'une recherche de l'admin porte en `?q=`. Ni corps de requête (`http_bodies` vide,
-    `RequestExtractor.extract_into_event`, `sentry_sdk/integrations/_wsgi_common.py`), ni
-    variables locales des cadres d'une trace, dont celles d'une vue de l'admin, qui peuvent tenir
-    l'auteur (`stack_frame_variables`, `serialize_frame`, `sentry_sdk/utils.py`). Ni paramètres
-    des requêtes SQL du fil d'Ariane, dont la clé de session et l'identifiant de l'auteur
-    (`database_query_data`, `record_sql_queries`, `sentry_sdk/tracing_utils.py`), ni arguments
-    d'une tâche en échec (`queues`, `sentry_sdk/integrations/celery`). `graphql`, `gen_ai` et
-    `mcp` sont fermés pour qu'une intégration ajoutée n'ouvre rien.
+    qu'elle sait sensibles (`_SENSITIVE_DENYLIST`), et laisserait passer `CF-Connecting-IP`,
+    l'adresse du visiteur que Cloudflare transmet à l'origine (doc Cloudflare, « Request
+    headers »), comme le nom qu'une recherche de l'admin porte en `?q=`. Ni corps de requête
+    (`http_bodies` vide, `RequestExtractor.extract_into_event`,
+    `sentry_sdk/integrations/_wsgi_common.py`), ni variables locales des cadres d'une trace, dont
+    celles d'une vue de l'admin, qui peuvent tenir l'auteur (`stack_frame_variables`,
+    `serialize_frame`, `sentry_sdk/utils.py`). Ni paramètres des requêtes SQL du fil d'Ariane,
+    dont la clé de session et l'identifiant de l'auteur (`database_query_data`,
+    `record_sql_queries`, `sentry_sdk/tracing_utils.py`), ni arguments d'une tâche en échec
+    (`queues`, `sentry_sdk/integrations/celery`). `graphql`, `gen_ai` et `mcp` sont fermés pour
+    qu'une intégration ajoutée n'ouvre rien.
 
     Un événement `structlog` ne part à Sentry que sous son message, en événement comme en fil
     d'Ariane (`structlog_message`). Chaque événement porte l'identifiant de corrélation en tag
