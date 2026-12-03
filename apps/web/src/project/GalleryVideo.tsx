@@ -133,7 +133,8 @@ function Player({
         onPlaying(true)
       }}
       onPause={() => onPlaying(false)}
-      // Sa fin aussi, que MDN ne documente que par `ended`.
+      // Sa fin : Chromium y émet aussi `pause` (mesuré, relecture de la PR #326) ; `ended` la tient
+      // dans les moteurs où ce n'est pas mesuré.
       onEnded={() => onPlaying(false)}
     >
       {video.captions && (
