@@ -101,8 +101,8 @@ de nouveau. L'auteur dépose ensuite l'image dans la galerie de la fiche, depuis
 ## Les règles de style
 
 Validées sur le schéma de pacome.dev le 2026-11-03 (version 13), l'étiquette décidée le
-2026-11-07 (PR #241), le rendu dense — texte d'environ 13 à 14 px et icônes deux fois plus
-grandes une fois l'image affichée à 660 px dans la galerie, dessin sur 97 % du carré — le
+2026-11-07 (PR #241), le rendu dense — une fois l'image affichée à 660 px dans la galerie, noms
+des cartes et des sections de 12 à 14 px et icônes du double, dessin sur 97 % du carré — le
 2026-12-03 ; elles valent pour tout projet.
 
 - **Le nom de l'outil** sur chaque carte, sans description.
