@@ -460,7 +460,7 @@ class Passe:
         cartes de la rangée de `RANGEES_DES_NOMS` parmi `rangees`, les `id` lus de chaque rangée
         de la zone — les cartes sous ou au-dessus desquelles le rendu pose son nom."""
         rang, laquelle = RANGEES_DES_NOMS[cle]
-        admises = rangees[rang] if rangees else set()
+        admises: set[str] = rangees[rang] if rangees else set()
         sous = champ(chemin, cle)
         cites: set[str] = set()
         for i, valeur in enumerate(self.lire(zone, chemin, cle, LISTE_NON_VIDE) or []):
