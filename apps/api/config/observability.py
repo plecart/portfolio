@@ -15,7 +15,8 @@ Le code de l'application journalise par `structlog.get_logger(__name__)` ou
 `logging.getLogger(__name__)`, sans rien configurer. Une exception part à Sentry avec sa trace par
 `exception()` ; à un logger `structlog`, `exc_info=True` ne la transmet pas : il reste une paire du
 dictionnaire de l'événement, que `wrap_for_formatter` ne passe pas au `LogRecord`
-(`structlog/stdlib.py`) — mesuré au transport factice le 2026-11-05.
+(`structlog/stdlib.py`) — mesuré au transport factice le 2026-11-05, et le 2026-12-03 sur
+sentry-sdk 3.0.2.
 
 Hors de ce rendu : les lignes de `gunicorn` lui-même — démarrage, arrêt de ses workers —, qu'il
 écrit par ses propres gestionnaires, sans les transmettre au logger racine (`propagate = False`,
@@ -49,10 +50,26 @@ if TYPE_CHECKING:
     from django.http.response import HttpResponseBase
     from pydantic import SecretStr
     from sentry_sdk.transport import Transport
-    from sentry_sdk.types import Breadcrumb, BreadcrumbHint, Event, Hint
+    from sentry_sdk.types import Breadcrumb, BreadcrumbHint, DataCollectionUserOptions, Event, Hint
 
 # La clé de l'identifiant de corrélation dans le contexte de journal.
 CORRELATION_ID = "correlation_id"
+
+# Ce que Sentry collecte avec une erreur, chaque catégorie écrite (`init_sentry`).
+DATA_COLLECTION: "DataCollectionUserOptions" = {
+    "user_info": False,
+    "cookies": {"mode": "off"},
+    "http_headers": {"request": {"mode": "off"}},
+    "http_bodies": [],
+    "url_query_params": {"mode": "off"},
+    "graphql": {"document": False, "variables": False},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "mcp": {"inputs": False, "outputs": False},
+    "database_query_data": False,
+    "queues": False,
+    "stack_frame_variables": False,
+    "frame_context_lines": 5,
+}
 
 # Ce que chaque événement porte, qu'il vienne de `structlog` ou d'un logger standard : le contexte
 # lié au fil d'exécution (`structlog.contextvars`), le nom du logger, le niveau et l'heure UTC.
@@ -122,25 +139,41 @@ def init_sentry(dsn: "SecretStr", debug: bool, transport: "Transport | None" = N
     d'un logger. Un échec de tâche aux réessais épuisés n'en fait qu'un : un réessai (`Retry`)
     n'est pas une erreur, et la ligne d'erreur que Celery journalise ensuite, trace comprise
     (`celery.app.trace`), n'en fait pas un second, par deux voies dont chacune suffit :
-    l'intégration Celery écarte ce logger (`ignore_logger`, `sentry_sdk/integrations/celery`), et
-    l'intégration par défaut `DedupeIntegration` écarte une exception déjà capturée. Mesuré au
-    transport factice le 2026-11-05, sentry-sdk 2.74.0 : un événement sans l'une, comme sans
-    l'autre ; deux sans les deux. Il en va de même de la ligne de `django.request` pour l'exception
-    d'une vue, que l'intégration Django reçoit par le signal `got_request_exception`.
+    l'intégration Celery écarte ce logger (`ignore_logger_for_events`,
+    `sentry_sdk/integrations/celery`), et l'intégration par défaut `DedupeIntegration` écarte une
+    exception déjà capturée. Mesuré au transport factice le 2026-12-03, sentry-sdk 3.0.2 : un
+    événement sans l'une, comme sans l'autre ; deux sans les deux. Il en va de même de la ligne de
+    `django.request` pour l'exception d'une vue, que l'intégration Django reçoit par le signal
+    `got_request_exception`.
 
-    Erreurs seulement : ni `traces_sample_rate`, ni profilage. Aucune donnée personnelle de
-    Sentry lui-même — ni utilisateur, ni cookie, ni adresse IP : `send_default_pii` reste faux,
-    laissé à son défaut. Le passer, même à faux, émet un `DeprecationWarning` en 2.74.0
-    (`_get_options`, `sentry_sdk/client.py`) ; absent, il vaut faux à chacune des quatre lectures
-    que le SDK en fait (`client.py` : l'avertissement, le nettoyeur d'événements,
-    `should_send_default_pii` ; `data_collection.py` : `_resolve_data_collection`). Ce défaut
-    laisse passer trois choses, coupées ici : les variables locales des cadres d'une trace — celles
-    d'une vue de l'admin peuvent tenir l'auteur (`include_local_variables`) ; le corps de la
-    requête, envoyé quel que soit `send_default_pii` jusqu'à `max_request_body_size`
-    (`RequestExtractor.extract_into_event`, `sentry_sdk/integrations/_wsgi_common.py`) ; et les
-    en-têtes de la requête qu'il ne sait pas sensibles (`without_request_headers`). Un événement
-    `structlog` ne part à Sentry que sous son message, en événement comme en fil d'Ariane
-    (`structlog_message`). Chaque événement porte l'identifiant de corrélation en tag
+    Erreurs seulement : ni `traces_sample_rate`, ni profilage, ni Sentry Logs, où l'intégration
+    `logging` enverrait tout événement d'au moins `INFO`, son `level` par défaut depuis
+    sentry-sdk 3, que `None` coupe (`LoggingIntegration`, `sentry_sdk/integrations/logging.py`).
+    Une erreur sans exception part sans la pile d'appels de l'endroit qui l'a émise, que
+    sentry-sdk 3 joint par défaut (`attach_stacktrace`).
+
+    Ce qui part avec une erreur s'écrit en entier dans `data_collection` (`DATA_COLLECTION`),
+    chaque catégorie nommée : une catégorie omise prendrait son défaut, qui l'ouvre (`_resolve`,
+    `sentry_sdk/data_collection.py`, 3.0.2). Toutes sont fermées, sauf le contexte de code source,
+    5 lignes autour de chaque ligne d'une trace (`frame_context_lines`). Ni identité ni adresse IP
+    (`user_info`) : ni l'utilisateur connecté (`_set_user_info`,
+    `sentry_sdk/integrations/django/__init__.py`), ni `REMOTE_ADDR` (`_get_environ`,
+    `sentry_sdk/integrations/wsgi.py`). Ni cookie, ni en-tête, ni paramètre d'URL : `cookies`,
+    `http_headers.request` et `url_query_params` en mode `off`, qui n'en garde aucun
+    (`_apply_key_value_collection_filtering`). Une liste de refus ne masquerait que les noms
+    qu'elle sait sensibles, et laisserait passer `CF-Connecting-IP`, l'adresse du visiteur que
+    Cloudflare transmet à l'origine (doc Cloudflare, « HTTP request headers »), comme le nom
+    qu'une recherche de l'admin porte en `?q=`. Ni corps de requête (`http_bodies` vide,
+    `RequestExtractor.extract_into_event`, `sentry_sdk/integrations/_wsgi_common.py`), ni
+    variables locales des cadres d'une trace, dont celles d'une vue de l'admin, qui peuvent tenir
+    l'auteur (`stack_frame_variables`, `serialize_frame`, `sentry_sdk/utils.py`). Ni paramètres
+    des requêtes SQL du fil d'Ariane, dont la clé de session et l'identifiant de l'auteur
+    (`database_query_data`, `record_sql_queries`, `sentry_sdk/tracing_utils.py`), ni arguments
+    d'une tâche en échec (`queues`, `sentry_sdk/integrations/celery`). `graphql`, `gen_ai` et
+    `mcp` sont fermés pour qu'une intégration ajoutée n'ouvre rien.
+
+    Un événement `structlog` ne part à Sentry que sous son message, en événement comme en fil
+    d'Ariane (`structlog_message`). Chaque événement porte l'identifiant de corrélation en tag
     (`tag_correlation_id`).
 
     Rejouée avec un DSN, elle remplace le client ; les intégrations, elles, s'installent une fois
@@ -161,10 +194,10 @@ def init_sentry(dsn: "SecretStr", debug: bool, transport: "Transport | None" = N
         integrations=[
             DjangoIntegration(),
             CeleryIntegration(),
-            LoggingIntegration(event_level=logging.ERROR),
+            LoggingIntegration(level=None, event_level=logging.ERROR),
         ],
-        include_local_variables=False,
-        max_request_body_size="never",
+        data_collection=DATA_COLLECTION,
+        attach_stacktrace=False,
         before_send=before_send,
         before_breadcrumb=before_breadcrumb,
         transport=transport,
@@ -172,9 +205,9 @@ def init_sentry(dsn: "SecretStr", debug: bool, transport: "Transport | None" = N
 
 
 def before_send(event: "Event", hint: "Hint") -> "Event":
-    """Crochet `before_send` de Sentry : chaque événement part sans les en-têtes de sa requête
-    (`without_request_headers`), sous le seul message d'un événement `structlog`
-    (`structlog_message`), et avec son identifiant de corrélation (`tag_correlation_id`).
+    """Crochet `before_send` de Sentry : chaque événement part sous le seul message d'un événement
+    `structlog` (`structlog_message`), et avec son identifiant de corrélation
+    (`tag_correlation_id`).
 
     Sentry l'appelle dans le fil qui capture l'événement, avant de le confier à l'envoi en
     arrière-plan (`_prepare_event`, `sentry_sdk/client.py`) : le contexte y est encore celui de la
@@ -190,7 +223,7 @@ def before_send(event: "Event", hint: "Hint") -> "Event":
     message = structlog_message(hint)
     if message is not None:
         event["logentry"] = {"message": message, "formatted": message}
-    return tag_correlation_id(without_request_headers(event))
+    return tag_correlation_id(event)
 
 
 def before_breadcrumb(crumb: "Breadcrumb", hint: "BreadcrumbHint") -> "Breadcrumb":
@@ -230,27 +263,6 @@ def structlog_message(hint: "Hint") -> str | None:
     if not hasattr(record, "_logger") or not isinstance(event_dict, dict):
         return None
     return str(cast("dict[str, object]", event_dict).get("event"))
-
-
-def without_request_headers(event: "Event") -> "Event":
-    """Retire de `event` tous les en-têtes de sa requête.
-
-    Sentry ne masque que ceux qu'il sait sensibles — `Authorization`, `Cookie`, `X-Forwarded-For`,
-    `X-Real-Ip`… (`SENSITIVE_ENV_KEYS`, `sentry_sdk/integrations/_wsgi_common.py`) — et laisse
-    passer ceux que la chaîne de production ajoute : `CF-Connecting-IP`, l'adresse du visiteur que
-    Cloudflare transmet à l'origine (doc Cloudflare, « HTTP request headers »), et
-    `Cf-Access-Jwt-Assertion`, le jeton signé qu'Access joint à chaque requête de l'admin (doc
-    Cloudflare, « Validate JWTs »). Une liste de refus ne suit pas ce qu'un relais ajoute : aucun
-    en-tête ne part.
-
-    Args:
-        event: l'événement, sérialisé ; un événement hors requête n'a pas d'en-têtes.
-
-    Returns:
-        `event`, modifié en place.
-    """
-    event.get("request", {}).pop("headers", None)
-    return event
 
 
 def tag_correlation_id(event: "Event") -> "Event":

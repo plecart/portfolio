@@ -326,6 +326,40 @@ def test_l_environnement_sentry_se_deduit_de_debug(debug: bool, environment: str
     assert sentry_sdk.get_client().options["environment"] == environment
 
 
+# Ce que Sentry collecte, une ligne par catégorie de `data_collection` (`DataCollection`,
+# `sentry_sdk/_types.py`, 3.0.2), à la valeur résolue qu'elle doit prendre : toutes fermées, sauf
+# le contexte de code source autour de la ligne fautive (`init_sentry`).
+COLLECTION: dict[str, object] = {
+    "user_info": False,
+    "cookies": {"mode": "off"},
+    "http_headers": {"request": {"mode": "off"}},
+    "http_bodies": [],
+    "url_query_params": {"mode": "off"},
+    "graphql": {"document": False, "variables": False},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "mcp": {"inputs": False, "outputs": False},
+    "database_query_data": False,
+    "queues": False,
+    "stack_frame_variables": False,
+    "frame_context_lines": 5,
+}
+
+
+@pytest.mark.usefixtures("transport")
+@pytest.mark.parametrize(("category", "expected"), COLLECTION.items(), ids=list(COLLECTION))
+def test_chaque_categorie_de_la_collecte_prend_sa_valeur(category: str, expected: object) -> None:
+    """La catégorie, telle que Sentry l'a résolue à l'initialisation : une valeur omise y prendrait
+    son défaut, qui l'ouvre (`_resolve`, `sentry_sdk/data_collection.py`)."""
+    assert sentry_sdk.get_client().options["data_collection"][category] == expected
+
+
+@pytest.mark.usefixtures("transport")
+def test_la_table_couvre_chaque_categorie_de_la_collecte() -> None:
+    """Les catégories résolues sont exactement celles de la table : une catégorie qu'une version du
+    SDK ajoute rougit ici, au lieu de partir à son défaut sans qu'aucun test la lise."""
+    assert set(sentry_sdk.get_client().options["data_collection"]) == set(COLLECTION)
+
+
 @pytest.mark.django_db
 @pytest.mark.usefixtures("unpropagated")
 def test_un_echec_de_traitement_aux_reessais_epuises_envoie_un_seul_evenement(
@@ -367,13 +401,14 @@ def test_un_evenement_d_erreur_d_un_logger_de_bibliotheque_envoie_un_evenement(
 # Les voies par lesquelles l'intégration `logging` de Sentry peut faire partir le contenu d'un
 # événement `structlog` — son message et ses paires clé-valeur, que `wrap_for_formatter` passe
 # ensemble, en dictionnaire, pour `msg` du `LogRecord` (`structlog/stdlib.py`) —, recensées dans
-# `sentry_sdk/integrations/logging.py`, 2.74.0 ; chacune, la méthode du logger qui l'emprunte, ce
+# `sentry_sdk/integrations/logging.py`, 3.0.2 ; chacune, la méthode du logger qui l'emprunte, ce
 # que le transport factice en reçoit, et ce qu'il doit en recevoir. L'événement d'un `ERROR`
 # (`EventHandler`) : son `logentry` — `message`, `formatted`, `params` — et ses `extra`. Le fil
 # d'Ariane de tout événement d'au moins `INFO` (`BreadcrumbHandler`), que porte l'événement
-# suivant : son `message` et ses `data`. Sentry Logs (`SentryLogsHandler`) : coupé, `enable_logs`
-# n'étant pas posé ; activé, il fait partir le dictionnaire en `body` — mesuré au transport
-# factice le 2026-11-05.
+# suivant : son `message` et ses `data`. Sentry Logs (`LogsHandler`) : coupé, le `level` de
+# l'intégration valant `None` (`init_sentry`) ; à `INFO`, son défaut, il fait partir le
+# dictionnaire en `body` — mesuré au transport factice le 2026-11-05 sur 2.74.0, et le
+# 2026-12-03 sur 3.0.2.
 STRUCTLOG_PATHS: dict[str, tuple[str, Callable[[RecordingTransport], object], object]] = {
     "evenement": (
         "error",
@@ -433,6 +468,18 @@ def test_le_dictionnaire_d_un_logger_standard_garde_son_message(sent: list[SentE
     assert [event["logentry"]["message"] for event in sent] == ["{'code': 42, 'event': 'x'}"]
 
 
+def test_une_erreur_journalisee_sans_exception_part_sans_pile_d_appels(
+    sent: list[SentEvent],
+) -> None:
+    """Une erreur journalisée sans exception part sous son seul message, sans la pile d'appels de
+    l'endroit qui l'a émise, que sentry-sdk 3 joint par défaut à un message (`attach_stacktrace`)."""
+    logging.getLogger(LOGGER).error("sans exception")
+
+    assert [(event["logentry"]["message"], "threads" in event) for event in sent] == [
+        ("sans exception", False)
+    ]
+
+
 # L'auteur, seul compte de l'admin, à des valeurs reconnaissables : son identifiant ne se confond
 # avec aucun chiffre d'un événement ou d'une ligne de journal.
 AUTHOR_ID = 1618033988
@@ -442,12 +489,20 @@ AUTHOR_EMAIL = "auteur-reconnaissable@exemple.test"
 # Ce que porte sa requête, chaque valeur reconnaissable : l'adresse du relais qui la transmet et
 # celle du visiteur, que Cloudflare passe à l'origine (`CF-Connecting-IP`) — deux plages réservées
 # à la documentation (RFC 5737) —, le jeton qu'Access y joint (`Cf-Access-Jwt-Assertion`), un
-# en-tête qui porte l'adresse de l'auteur, un en-tête d'autorisation et un corps.
+# en-tête qui porte l'adresse de l'auteur, un en-tête d'autorisation, un corps, et le nom qu'une
+# recherche de l'admin porte en paramètre d'URL (`?q=`).
 RELAY_ADDRESS = "203.0.113.77"
 VISITOR_ADDRESS = "198.51.100.23"
 AUTHORIZATION = "Bearer jeton-reconnaissable"
 ACCESS_TOKEN = "jwt-access-reconnaissable"
 BODY = "corps-reconnaissable"
+SEARCHED_NAME = "nom-cherche-reconnaissable"
+HEADERS = {
+    "Authorization": AUTHORIZATION,
+    "CF-Connecting-IP": VISITOR_ADDRESS,
+    "Cf-Access-Jwt-Assertion": ACCESS_TOKEN,
+    "Cf-Access-Authenticated-User-Email": AUTHOR_EMAIL,
+}
 
 
 @pytest.fixture
@@ -494,6 +549,13 @@ def served() -> Generator[Callable[[WSGIRequest], str]]:
     request_started.connect(close_old_connections)
 
 
+def found(values: list[str], carried: object) -> list[str]:
+    """Celles des `values` que porte `carried`, sérialisé en JSON, la casse ignorée : Sentry récrit
+    le nom d'un en-tête (`Cf-Connecting-Ip`)."""
+    text = json.dumps(carried).casefold()
+    return [value for value in values if value.casefold() in text]
+
+
 @override_settings(ROOT_URLCONF=__name__)
 def test_rien_de_personnel_ne_part_d_une_requete_de_l_admin_en_erreur(
     admin_client: Client,
@@ -502,44 +564,48 @@ def test_rien_de_personnel_ne_part_d_une_requete_de_l_admin_en_erreur(
     journal: Journal,
 ) -> None:
     """Une requête de l'auteur connecté qui échoue, servie comme en production : un événement, qui
-    porte l'identifiant de corrélation de ses lignes de journal, et rien de ce qui désigne l'auteur
-    ou sa requête — ni son identifiant, son nom ou son adresse, ni l'adresse du relais ou du
-    visiteur, ni le cookie de session, ni l'en-tête d'autorisation, ni le jeton d'Access, ni le
-    corps —, dans l'événement comme dans les lignes de journal."""
+    porte l'identifiant de corrélation de ses lignes de journal et le code source autour de la
+    ligne fautive, 5 lignes de part et d'autre, et rien de ce qui désigne l'auteur ou sa
+    requête — ni son identifiant, son nom ou son adresse, ni l'adresse du relais ou du
+    visiteur, ni le cookie de session, ni aucun en-tête, nom ou valeur, ni le corps, ni le
+    paramètre d'URL, `q=` ou le nom cherché —, dans l'événement comme dans les lignes de
+    journal."""
     factory = RequestFactory()
     factory.cookies = admin_client.cookies
     request = factory.post(
-        "/panne/",
-        {"note": BODY},
-        headers={
-            "Authorization": AUTHORIZATION,
-            "CF-Connecting-IP": VISITOR_ADDRESS,
-            "Cf-Access-Jwt-Assertion": ACCESS_TOKEN,
-            "Cf-Access-Authenticated-User-Email": AUTHOR_EMAIL,
-        },
-        REMOTE_ADDR=RELAY_ADDRESS,
+        f"/panne/?q={SEARCHED_NAME}", {"note": BODY}, headers=HEADERS, REMOTE_ADDR=RELAY_ADDRESS
     )
 
     status = served(request)
 
     session = admin_client.cookies[settings.SESSION_COOKIE_NAME].value
-    identifying = [
+    withheld = [
         str(AUTHOR_ID),
         AUTHOR,
         AUTHOR_EMAIL,
         RELAY_ADDRESS,
         VISITOR_ADDRESS,
+        settings.SESSION_COOKIE_NAME,
         session,
-        AUTHORIZATION,
-        ACCESS_TOKEN,
+        *HEADERS.keys(),
+        *HEADERS.values(),
         BODY,
+        "q=",
+        SEARCHED_NAME,
     ]
     [event] = sent
     [logged] = [line for line in journal() if line["logger"] == "django.request"]
-    assert (status, exception_type(event), event["tags"][CORRELATION_ID]) == (
+    frame = event["exception"]["values"][-1]["stacktrace"]["frames"][-1]
+    assert (
+        status,
+        exception_type(event),
+        event["tags"][CORRELATION_ID],
+        (len(frame["pre_context"]), frame["context_line"].strip(), len(frame["post_context"])),
+    ) == (
         "500 Internal Server Error",
         "RuntimeError",
         logged[CORRELATION_ID],
+        (5, 'raise RuntimeError("panne de la vue")', 5),
     )
-    assert [value for value in identifying if value in json.dumps(sent)] == []
-    assert [value for value in identifying if value in json.dumps(journal())] == []
+    assert found(withheld, sent) == []
+    assert found(withheld, journal()) == []
