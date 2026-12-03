@@ -290,7 +290,8 @@ FORMES: dict[str, dict[str, Cas]] = {
         ),
     },
     # Les cartes sous ou au-dessus desquelles se pose le nom d'une zone : celles de ses propres
-    # rangées. `labelOver` se pose sur la zone de `d`, que `BASE` laisse sans nom posé.
+    # rangées. Les formes de `labelOver` portent sur la zone de `c`, qui en a un dans `BASE`, ou
+    # sur celle de `d`, qui n'en a pas.
     "nom posé sur des cartes": {
         "labelunder-nombre": Cas(
             "zones[0][0].labelUnder", ["b", 7], "7", "zones[0][0].labelUnder[1]"
@@ -380,13 +381,12 @@ def test_une_forme_d_erreur_rend_une_erreur_au_chemin_du_champ_fautif(cas: Cas) 
     - zone sans `rows` ni `zones` non vides : 3 ;
     - `id` en double, lien vers ou depuis une carte inconnue, lien d'une carte vers elle-même,
       lien qui répète le `from` et le `to` d'un lien précédent : 5 ;
-    - nom posé, `labelUnder` puis `labelOver` : un élément qui n'est pas une chaîne, l'id d'aucune
-      carte, d'une carte d'une zone voisine ou d'une sous-zone — pas des rangées de la zone —,
-      d'une carte qui n'est pas de la dernière rangée (`labelUnder`) ou de la première
-      (`labelOver`), ou déjà cité, 6 pour `labelUnder` et 5 pour `labelOver`, sans la carte d'une
-      sous-zone, refusée par le même code que pour `labelUnder` — les zones à sous-zones de `BASE`
-      ont une icône, que `labelOver` refuse ; les deux champs dans une même zone, 1 ; `labelOver` dans une zone à
-      icône, 1 : 13 ;
+    - nom posé : 13 — pour `labelUnder`, un élément qui n'est pas une chaîne, l'id d'aucune
+      carte, d'une carte d'une zone voisine, d'une sous-zone ou d'une rangée qui n'est pas la
+      dernière, un id déjà cité : 6 ; pour `labelOver`, les mêmes avec la première rangée, sans
+      la sous-zone — refusée par le même code, et les zones à sous-zones de `BASE` ont une icône,
+      que `labelOver` refuse : 5 ; les deux champs dans une même zone : 1 ; `labelOver` dans une
+      zone à icône : 1 ;
     - `secret` sans `secretManager` : 1.
 
     Chaque cas rend **une** erreur, au chemin exact, dont le message nomme la valeur fautive.
