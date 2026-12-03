@@ -1,10 +1,10 @@
 /**
  * Les gestes de la couche plein écran (issue #243, décision 8) : double clic et double tape,
- * glisser, molette, pincement et balayage, à la souris et au doigt, aux deux largeurs ; la fermeture
- * au fond, qu'aucun autre geste ne déclenche ; les états qu'ils laissent, et ce qui les solde ; les
- * transitions, et le mouvement réduit. Les images
- * sont carrées : à ×1, l'image a pour côté le plus petit de la zone d'image — sa hauteur au bureau,
- * sa largeur sur téléphone.
+ * glisser, molette et pincement, à la souris et au doigt, aux deux largeurs ; le balayage, qui n'y
+ * change pas d'image (#322) ; la fermeture au fond, qu'aucun autre geste ne déclenche ; les états
+ * qu'ils laissent, et ce qui les solde ; les transitions, et le mouvement réduit. Les images sont
+ * carrées : à ×1, l'image a pour côté le plus petit de la zone d'image — sa hauteur au bureau, sa
+ * largeur sur téléphone.
  */
 import type { Page } from '@playwright/test'
 import type { Point } from '../src/project/zoom.ts'
@@ -13,6 +13,7 @@ import { resolveAll, settle } from './css.ts'
 import {
   arriveAt,
   boundsAt,
+  CAPTIONS,
   center,
   doubleTap,
   fingers,
@@ -21,12 +22,9 @@ import {
   openViewer,
   outlastOpening,
   panel,
-  penDrag,
   THREE_IMAGES,
   transformOf,
   viewer,
-  viewerButton,
-  viewerCounter,
   viewerImage,
   viewerZone,
   watchAnimations,
@@ -66,9 +64,8 @@ const imageCenter = (page: Page) => center(viewerImage(page))
 
 /**
  * Un point de l'image loin de son centre, que tout zoom depuis ×1 garde sous le pointeur, bornes
- * comprises : à 30 % du côté vers le haut ou la gauche, sur l'axe où l'image remplit la zone — hors
- * des flèches, à 8 px du bord ; au milieu de l'autre, où l'image ne se translate pas avant de
- * remplir la zone.
+ * comprises : à 30 % du côté vers le haut ou la gauche, sur l'axe où l'image remplit la zone ; au
+ * milieu de l'autre, où l'image ne se translate pas avant de remplir la zone.
  */
 async function offCenter(page: Page): Promise<Point> {
   const zone = await viewerZone(page)
@@ -306,28 +303,25 @@ test.describe('le glisser', () => {
     await fingers(page, [[start, { x: start.x - 60, y: start.y }]])
 
     await expect.poll(() => viewOf(page)).toEqual({ scale: 2, x: -Math.min(60, bounds.x), y: 0 })
-    await expect(viewerCounter(page)).toHaveText('1 / 3')
+    await expect(viewerImage(page)).toHaveAccessibleName(CAPTIONS[0])
   })
 
-  // Le doigt et le stylet balaient ; la souris, qui glisse, non (spec §1.10).
-  for (const [pointer, drag, swipes] of [
-    ['du doigt', (page: Page, from: Point, to: Point) => fingers(page, [[from, to]]), true],
-    ['du stylet', penDrag, true],
-    ['de la souris', mouseDrag, false],
-  ] as const) {
-    const outcome = swipes ? 'change d’image, dans les deux sens' : 'ne change pas d’image'
-    test(`à ×1, un balayage ${pointer} ${outcome}`, async ({ page }) => {
-      await openViewer(page)
-      const start = await imageCenter(page)
+  test('à ×1, un balayage du doigt ne change pas d’image, dans aucun sens ; fermée, la galerie montre la même', async ({
+    page,
+  }) => {
+    await openViewer(page)
+    const start = await imageCenter(page)
 
-      await drag(page, start, { x: start.x - 60, y: start.y })
-      await expect(viewerCounter(page)).toHaveText(swipes ? '2 / 3' : '1 / 3')
-
-      await drag(page, start, { x: start.x + 60, y: start.y })
-      await expect(viewerCounter(page)).toHaveText('1 / 3')
+    for (const dx of [-60, 60]) {
+      await fingers(page, [[start, { x: start.x + dx, y: start.y }]])
+      await expect(viewerImage(page)).toHaveAccessibleName(CAPTIONS[0])
       expect(await transformOf(page)).toBe(FIT)
-    })
-  }
+    }
+
+    await page.keyboard.press('Escape')
+    await expect(viewer(page)).toHaveCount(0)
+    await expect(gallery(page).getByRole('img')).toHaveAccessibleName(CAPTIONS[0])
+  })
 
   test('zoomée, l’image se saisit : grab, puis grabbing pendant le glisser', async ({
     page,
@@ -366,20 +360,14 @@ test.describe('les états des gestes, soldés', () => {
 
   /**
    * Ce qui, entre deux touchers au même point, rompt le double toucher qu'ils feraient : un autre
-   * geste, une molette, un changement d'image, une touche — la dernière sur la couche zoomée.
+   * geste, une molette, une touche de la couche — + à ×1, ↓ sur la couche zoomée.
    */
   const TAP_BREAKS: [string, keyof typeof TAPS, Act, boolean][] = [
     ['un glisser de la souris', 'souris', (page, at) => mouseDrag(page, at, nudge(at)), false],
     [
-      'un glisser du doigt, sans balayage',
+      'un glisser du doigt',
       'doigt',
       (page, at) => fingers(page, [[at, { x: at.x, y: at.y + 30 }]]),
-      false,
-    ],
-    [
-      'un balayage du doigt',
-      'doigt',
-      (page, at) => fingers(page, [[at, { x: at.x - 60, y: at.y }]]),
       false,
     ],
     [
@@ -390,13 +378,6 @@ test.describe('les états des gestes, soldés', () => {
     ],
     ['un pincement', 'doigt', (page, at) => pinchOut(page, at), false],
     ['deux crans de molette', 'souris', (page, at) => wheel(page, at, -2), false],
-    [
-      '« Image suivante »',
-      'souris',
-      (page) => viewerButton(page, 'Image suivante').click(),
-      false,
-    ],
-    ['la touche →', 'souris', (page) => page.keyboard.press('ArrowRight'), false],
     ['la touche +', 'souris', (page) => page.keyboard.press('+'), false],
     ['la touche ↓', 'souris', (page) => page.keyboard.press('ArrowDown'), true],
   ]
@@ -443,10 +424,10 @@ test.describe('les états des gestes, soldés', () => {
     ],
   ]
 
-  test('vingt-trois formes : six doubles clics d’ouverture, dix ruptures, quatre fins de zoom, trois pas', () => {
+  test('vingt formes : six doubles clics d’ouverture, sept ruptures, quatre fins de zoom, trois pas', () => {
     const tables = [OPENING_DOUBLE_CLICKS, TAP_BREAKS, ZOOM_ENDS, GLIDE_BREAKS]
 
-    expect(tables.map((forms) => forms.length)).toEqual([6, 10, 4, 3])
+    expect(tables.map((forms) => forms.length)).toEqual([6, 7, 4, 3])
   })
 
   for (const [pointer, gap] of OPENING_DOUBLE_CLICKS) {

@@ -18,9 +18,8 @@ const DIRECTIONS = [
 ]
 
 /**
- * Les flèches de la galerie (spec §4.4) : 36 px, rondes, centrées verticalement dans leur cadre, à
- * 8 px de ses bords. La galerie et sa couche plein écran les posent chacune dans le sien, qui les
- * positionne (`project.css`).
+ * Les flèches de la galerie (spec §4.4) : 36 px, rondes, centrées verticalement dans son cadre, à
+ * 8 px de ses bords (`project.css`).
  *
  * @param onStep Reçoit le pas de la flèche : `-1` l'image précédente, `1` la suivante.
  */

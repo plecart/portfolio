@@ -76,9 +76,9 @@ export const TWO_IMAGES = [COVER, ...['Une', 'Deux'].map((caption) => buildImage
 export const VIDEO_CAPTION = 'Démo de l’admin'
 export const VIDEO_FIRST = [COVER, buildVideo('fiche', VIDEO_CAPTION), buildImage('fiche', CAPTIONS[0])]
 
-/** « Lire la vidéo », dans la galerie, ou dans `within` : la couche. */
-export const playButton = (page: Page, within = gallery) =>
-  within(page).getByRole('button', { name: 'Lire la vidéo' })
+/** « Lire la vidéo », dans la galerie. */
+export const playButton = (page: Page) =>
+  gallery(page).getByRole('button', { name: 'Lire la vidéo' })
 
 /** La vidéo lancée de la galerie. */
 export const galleryVideo = (page: Page) => gallery(page).locator('video')
@@ -109,9 +109,8 @@ export const closeImageButton = (page: Page) => page.getByRole('button', { name:
 /** Un bouton de la couche, par son nom. */
 export const viewerButton = (page: Page, name: string) => viewer(page).getByRole('button', { name })
 
-/** L'image de la couche, et son compteur. */
+/** L'image de la couche. */
 export const viewerImage = (page: Page) => viewer(page).getByRole('img')
-export const viewerCounter = (page: Page) => viewer(page).locator('.project-gallery-counter')
 
 /** La boîte de la zone d'image de la couche : la fenêtre moins la barre. */
 export const viewerZone = async (page: Page) =>

@@ -34,9 +34,6 @@ import {
   VIDEO_CAPTION,
   VIDEO_FIRST,
   viewer,
-  viewerButton,
-  viewerCounter,
-  viewerImage,
 } from './project.ts'
 import { buildImage, buildVideo, FILES_ORIGIN } from './projects.ts'
 import { COLUMN_VIEWPORT, watchTransitions } from './table.ts'
@@ -69,29 +66,6 @@ const trackCaptions = (page: Page) =>
   page
     .locator('.project-gallery-image')
     .evaluateAll((images: HTMLImageElement[]) => images.map(({ alt }) => alt))
-
-/**
- * Les boutons exposés de la fiche, autres que « Agrandir l’image », dont la boîte empiète sur
- * celle-ci.
- */
-const overlapping = (page: Page, area: { x: number; y: number; width: number; height: number }) =>
-  panel(page)
-    .getByRole('button')
-    .evaluateAll(
-      (buttons, { x, y, width, height }) =>
-        buttons
-          .map((button) => ({ name: button.getAttribute('aria-label'), box: button.getBoundingClientRect() }))
-          .filter(
-            ({ name, box }) =>
-              name !== 'Agrandir l’image' &&
-              box.left < x + width &&
-              x < box.right &&
-              box.top < y + height &&
-              y < box.bottom,
-          )
-          .map(({ name }) => name),
-      area,
-    )
 
 /** Attend le cadre sans commande : ni flèches ni compteur. */
 async function expectNoCommands(page: Page) {
@@ -292,7 +266,7 @@ test.describe('le balayage', () => {
 })
 
 test.describe('la couverture ne se montre que sans autre image prête', () => {
-  test('la couverture, puis deux images : la galerie montre les deux, « 1 / 2 » puis « 2 / 2 », et le plein écran les parcourt', async ({
+  test('la couverture, puis deux images : la galerie montre les deux, « 1 / 2 » puis « 2 / 2 »', async ({
     page,
   }) => {
     const [first, second] = CAPTIONS.map((text) => buildImage('fiche', text))
@@ -303,13 +277,6 @@ test.describe('la couverture ne se montre que sans autre image prête', () => {
 
     await nextImage(page).click()
     await expectImage(page, 1, 2)
-
-    await openViewer(page)
-    await expect(viewerImage(page)).toHaveAccessibleName(CAPTIONS[1])
-    await expect(viewerCounter(page)).toHaveText('2 / 2')
-    await viewerButton(page, 'Image suivante').click()
-    await expect(viewerImage(page)).toHaveAccessibleName(CAPTIONS[0])
-    await expect(viewerCounter(page)).toHaveText('1 / 2')
   })
 
   test('la couverture, puis une image : la galerie ne montre qu’elle, sans flèches ni compteur', async ({
@@ -641,8 +608,8 @@ test.describe('une vidéo (#291)', () => {
     await expect(video).toBeFocused()
     expect(await video.boundingBox()).toEqual(await frame(page).boundingBox())
     expect((await playState(video)).paused).toBe(false)
-    // Sans plein écran natif sous Chromium : « Agrandir l'image » en est la seule voie.
-    await expect(video).toHaveAttribute('controlslist', 'nofullscreen')
+    // Le bouton de plein écran de ses commandes reste : son seul plein écran (#322).
+    await expect(video).not.toHaveAttribute('controlslist')
   })
 
   test('un clic sur l’aperçu, hors du bouton, la lance aussi, sans ouvrir le plein écran ; le bouton reste le seul arrêt du clavier', async ({
@@ -660,31 +627,22 @@ test.describe('une vidéo (#291)', () => {
     await expect(viewer(page)).toHaveCount(0)
   })
 
-  test('tant que la vidéo lancée est montrée, « Agrandir l’image » passe en haut à gauche du cadre, à l’écart de tout autre bouton, et s’y ouvre au pointeur', async ({
-    page,
-  }) => {
-    await arriveAt(page, { gallery: VIDEO_FIRST })
-    const box = (await frame(page).boundingBox())!
-    const bottomRight = { x: box.x + box.width - 44, y: box.y + box.height - 44, width: 36, height: 36 }
-    const topLeft = { x: box.x + 8, y: box.y + 8, width: 36, height: 36 }
+  for (const [state, prepare] of [
+    ['son aperçu', async () => {}],
+    ['lancée', launchVideo],
+  ] as const) {
+    test(`sur une vidéo, ${state}, « Agrandir l’image » n’existe pas ; il revient sur l’image voisine`, async ({
+      page,
+    }) => {
+      await arriveAt(page, { gallery: VIDEO_FIRST })
 
-    expect(await expandButton(page).boundingBox()).toEqual(bottomRight)
+      await prepare(page)
 
-    await launchVideo(page)
-    expect(await expandButton(page).boundingBox()).toEqual(topLeft)
-    expect(await overlapping(page, topLeft)).toEqual([])
-
-    await nextImage(page).click()
-    expect(await expandButton(page).boundingBox()).toEqual(bottomRight)
-
-    await previousImage(page).click()
-    expect(await expandButton(page).boundingBox()).toEqual(topLeft)
-    // Le pointeur là où le bouton se voit : `click()` de Playwright atteignait le bouton couvert par
-    // « Fermer la fiche », là où un toucher fermait la fiche (mesuré le 2026-12-01, sous 600 px).
-    const { x, y } = await center(expandButton(page))
-    await page.mouse.click(x, y)
-    await expect(viewer(page)).toBeVisible()
-  })
+      await expect(expandButton(page)).toHaveCount(0)
+      await nextImage(page).click()
+      await expect(expandButton(page)).toBeVisible()
+    })
+  }
 
   test('un clic sur la vidéo ne l’ouvre pas en plein écran', async ({ page }) => {
     await arriveAt(page, { gallery: VIDEO_FIRST })
@@ -696,9 +654,8 @@ test.describe('une vidéo (#291)', () => {
   })
 
   /**
-   * Les chemins de la galerie qui quittent une vidéo lancée, chacun suivi de la couche ouverte sur
-   * l'élément voisin, puis ramenée sur la vidéo : elle y reprend à son instant, en pause. Le
-   * balayage n'en est pas un : lancée, la vidéo ne se balaie plus (« au doigt », plus bas).
+   * Les chemins de la galerie qui quittent une vidéo lancée, puis y ramènent. Le balayage n'en est
+   * pas un : lancée, la vidéo ne se balaie plus (« au doigt », plus bas).
    */
   for (const [path, leaveVideo] of [
     ['« Image suivante »', (page: Page) => nextImage(page).click()],
@@ -710,7 +667,7 @@ test.describe('une vidéo (#291)', () => {
       },
     ],
   ] as const) {
-    test(`quittée par ${path}, la vidéo reprend dans la couche à son instant, en pause`, async ({
+    test(`quittée par ${path}, la vidéo est en pause sans être rembobinée ; on la retrouve à son instant`, async ({
       page,
     }) => {
       await arriveAt(page, { gallery: VIDEO_FIRST })
@@ -718,43 +675,22 @@ test.describe('une vidéo (#291)', () => {
 
       await leaveVideo(page)
       await expect(caption(page)).toHaveText(CAPTIONS[0])
-      await expect
-        .poll(async () => (await playState(galleryVideo(page))).paused, { timeout: 1000 })
-        .toBe(true)
-      const { time: left } = await playState(galleryVideo(page))
-      await expandButton(page).click()
-      await viewerButton(page, 'Image précédente').click()
 
-      const video = viewer(page).locator('video')
-      const gap = async () => Math.abs((await playState(video)).time - left)
-      await expect.poll(gap).toBeLessThanOrEqual(0.3)
+      // En pause dans la seconde, bien avant sa fin, près de 4 s : la pause vient du changement
+      // d'élément.
+      const video = galleryVideo(page)
+      await expect.poll(async () => (await playState(video)).paused, { timeout: 1000 }).toBe(true)
+      const left = await playState(video)
+      expect(left.time).toBeGreaterThan(0.5)
+      expect(left.time).toBeLessThan(3)
+
+      await previousImage(page).click()
+      await expect(caption(page)).toHaveText(VIDEO_CAPTION)
       // Rien ne la relance : un temps plus tard, elle n'a pas bougé.
       await page.waitForTimeout(500)
-      expect((await playState(video)).paused).toBe(true)
-      expect(await gap()).toBeLessThanOrEqual(0.3)
+      expect(await playState(video)).toEqual(left)
     })
   }
-
-  test('changer d’élément la met en pause sans la rembobiner ; on la retrouve à son instant', async ({
-    page,
-  }) => {
-    await arriveAt(page, { gallery: VIDEO_FIRST })
-    await launchVideo(page)
-
-    await nextImage(page).click()
-
-    // En pause dans la seconde, bien avant sa fin, près de 4 s : la pause vient du changement
-    // d'élément.
-    const video = galleryVideo(page)
-    await expect.poll(async () => (await playState(video)).paused, { timeout: 1000 }).toBe(true)
-    const left = await playState(video)
-    expect(left.time).toBeGreaterThan(0.5)
-    expect(left.time).toBeLessThan(3)
-
-    await previousImage(page).click()
-    await expect(caption(page)).toHaveText(VIDEO_CAPTION)
-    expect(await playState(video)).toEqual(left)
-  })
 
   test('images et vidéos défilent dans l’ordre de l’admin, et le compteur les compte', async ({
     page,
@@ -791,6 +727,7 @@ test.describe('une vidéo (#291)', () => {
 
     await arriveAt(page, { gallery: VIDEO_FIRST })
     await launchVideo(page)
+    await nextImage(page).click()
     await openViewer(page)
     await page.keyboard.press('Escape')
     await expect(viewer(page)).toHaveCount(0)

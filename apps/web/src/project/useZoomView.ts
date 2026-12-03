@@ -30,8 +30,8 @@ function useSize(element: HTMLElement | null): Size | null {
  * @param natural La taille naturelle de l'image montrée, ou toute taille au même format.
  * @returns `shown`, la vue à rendre ; `box`, la taille de l'image à ×1, `null` avant la première
  *   mesure ; `glide`, la vue vient d'un pas — touche, double clic — qui glisse (spec §4.4), et non
- *   d'un geste que l'image suit ni d'un redimensionnement qui la borne ; `change`, `hold` et
- *   `reset`, qui la changent.
+ *   d'un geste que l'image suit ni d'un redimensionnement qui la borne ; `change` et `hold`, qui la
+ *   changent.
  */
 export function useZoomView(zone: HTMLElement | null, natural: Size) {
   const size = useSize(zone)
@@ -72,7 +72,5 @@ export function useZoomView(zone: HTMLElement | null, natural: Size) {
     hold() {
       if (stage) setState((state) => ({ ...state, held: clampView(state.view, stage) }))
     },
-    /** Remet l'image entière, d'un coup : changer d'image la remplace à ×1 (décision 7). */
-    reset: () => setState({ view: FIT, held: FIT, glide: null }),
   }
 }

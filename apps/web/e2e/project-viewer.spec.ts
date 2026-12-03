@@ -12,30 +12,23 @@ import {
   boundsAt,
   CAPTIONS,
   closeImageButton,
-  doubleTap,
   expandButton,
   expectClosed,
   expectNoViolations,
   ficheProject,
-  fingers,
   FIT,
   freezeAnimations,
   gallery,
-  galleryVideo,
-  launchVideo,
+  nextImage,
   openFromTable,
   openViewer,
   outlastOpening,
   panel,
-  playButton,
-  playState,
+  previousImage,
   THREE_IMAGES,
   transformOf,
-  VIDEO_CAPTION,
-  VIDEO_FIRST,
   viewer,
   viewerButton,
-  viewerCounter,
   viewerImage,
   viewerZone,
   watchAnimations,
@@ -74,8 +67,6 @@ test.describe('l’ouverture', () => {
       await expect(viewerImage(page)).toHaveAttribute('sizes', '100vw')
       await expect(viewerImage(page)).toHaveAttribute('srcset', /960w/)
       await expect(viewerCaption(page)).toHaveText(CAPTIONS[0])
-      await expect(viewerCounter(page)).toHaveText('1 / 3')
-      await expect(viewerCounter(page)).toHaveAttribute('aria-live', 'polite')
       expect(warnings).toEqual([])
     })
   }
@@ -93,7 +84,7 @@ test.describe('l’ouverture', () => {
     expect(await viewer(page).boundingBox()).toEqual({ x: 0, y: 0, width, height })
     expect(await viewerZone(page)).toEqual({ x: 0, y: 0, ...zone })
     expect(bar).toMatchObject({ x: 0, y: zone.height, width })
-    // La barre, à 8 px de chaque bord (spec §4.4) : la légende, puis le compteur.
+    // La barre, à 8 px de chaque bord (spec §4.4).
     await expect(viewerBar(page)).toHaveCSS('padding', '8px')
     expect(await viewerImage(page).boundingBox()).toEqual({
       x: (zone.width - side) / 2,
@@ -107,20 +98,6 @@ test.describe('l’ouverture', () => {
       width: 36,
       height: 36,
     })
-    // Les flèches de §4.4 : à 8 px des bords de la fenêtre, centrées dans la zone d'image.
-    const middle = zone.height / 2 - 18
-    expect(await viewerButton(page, 'Image précédente').boundingBox()).toEqual({
-      x: 8,
-      y: middle,
-      width: 36,
-      height: 36,
-    })
-    expect(await viewerButton(page, 'Image suivante').boundingBox()).toEqual({
-      x: width - 44,
-      y: middle,
-      width: 36,
-      height: 36,
-    })
   })
 })
 
@@ -129,29 +106,65 @@ test.describe('à trois images', () => {
     await arriveAt(page, { gallery: THREE_IMAGES })
   })
 
-  test('→ à ×1 change d’image ; zoomé, → déplace l’image ; la galerie garde l’image vue, le focus à « Agrandir l’image »', async ({
+  test('ni « Image précédente » ni « Image suivante », ni compteur : la barre ne porte que la légende', async ({
     page,
   }) => {
     await openViewer(page)
 
+    await expect(viewerButton(page, 'Image précédente')).toHaveCount(0)
+    await expect(viewerButton(page, 'Image suivante')).toHaveCount(0)
+    await expect(viewerBar(page)).toHaveText(CAPTIONS[0])
+  })
+
+  test('à ×1, ← → ↑ ↓ ne changent ni l’image ni la vue', async ({ page }) => {
+    await openViewer(page)
+
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      await page.keyboard.press(key)
+      await expect(viewerCaption(page)).toHaveText(CAPTIONS[0])
+      await expect(viewerImage(page)).toHaveAccessibleName(CAPTIONS[0])
+      expect(await transformOf(page)).toBe(FIT)
+    }
+  })
+
+  test('zoomée, ← → ↑ ↓ déplacent l’image de 100 px, à l’opposé de leur sens', async ({ page }) => {
+    await openViewer(page)
+    // À ×3, l'image carrée dépasse la zone de plus de 100 px sur chaque axe, aux deux largeurs.
+    for (const key of ['+', '+']) await page.keyboard.press(key)
+
+    for (const [key, x, y] of [
+      ['ArrowLeft', 100, 0],
+      ['ArrowUp', 100, 100],
+      ['ArrowRight', 0, 100],
+      ['ArrowDown', 0, 0],
+    ] as const) {
+      await page.keyboard.press(key)
+      expect(await transformOf(page)).toBe(`translate(${x}px, ${y}px) scale(3)`)
+    }
+  })
+
+  test('fermée après un → à ×1, la couche rend le focus à « Agrandir l’image », la galerie sur l’image ouverte', async ({
+    page,
+  }) => {
+    await nextImage(page).click()
+    await openViewer(page)
+
     await page.keyboard.press('ArrowRight')
-    await expect(viewerCounter(page)).toHaveText('2 / 3')
-    await expect(viewerImage(page)).toHaveAccessibleName(CAPTIONS[1])
-
-    await page.keyboard.press('+')
-    expect(await transformOf(page)).toBe('translate(0px, 0px) scale(2)')
-
-    await page.keyboard.press('ArrowRight')
-    // 100 px vers la gauche, ou jusqu'au bord de l'image : l'image carrée, à ×2, dépasse la zone de
-    // 44,5 px de chaque côté au bureau (1 369 px pour 1 280), de 200 px sur téléphone.
-    const pan = Math.min(100, (await boundsAt(page, 2)).x)
-    expect(await transformOf(page)).toBe(`translate(${-pan}px, 0px) scale(2)`)
-    await expect(viewerCounter(page)).toHaveText('2 / 3')
-
     await page.keyboard.press('Escape')
+
     await expect(viewer(page)).toHaveCount(0)
     await expect(galleryCounter(page)).toHaveText('2 / 3')
+    await expect(gallery(page).getByRole('img')).toHaveAccessibleName(CAPTIONS[1])
     await expect(expandButton(page)).toBeFocused()
+  })
+
+  test('Tab et Maj+Tab restent sur « Fermer l’image »', async ({ page }) => {
+    await openViewer(page)
+
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key)
+      await expect(closeImageButton(page)).toBeFocused()
+    }
   })
 
   test('la fenêtre redimensionnée ramène la vue dans ses nouvelles bornes', async ({ page }) => {
@@ -167,33 +180,6 @@ test.describe('à trois images', () => {
 
     const shrunk = `translate(${-(await bound())}px, 0px) scale(2)`
     await expect.poll(() => transformOf(page)).toBe(shrunk)
-  })
-
-  test('← à ×1 change d’image en boucle ; ↑ et ↓ ne font rien', async ({ page }) => {
-    await openViewer(page)
-
-    await page.keyboard.press('ArrowLeft')
-    await expect(viewerCounter(page)).toHaveText('3 / 3')
-
-    await page.keyboard.press('ArrowUp')
-    await page.keyboard.press('ArrowDown')
-    await expect(viewerCounter(page)).toHaveText('3 / 3')
-    expect(await transformOf(page)).toBe(FIT)
-  })
-
-  test('les flèches à l’écran changent toujours d’image, en boucle, et remettent ×1', async ({
-    page,
-  }) => {
-    await openViewer(page)
-    await page.keyboard.press('+')
-
-    await viewerButton(page, 'Image précédente').click()
-
-    await expect(viewerCounter(page)).toHaveText('3 / 3')
-    expect(await transformOf(page)).toBe(FIT)
-
-    await viewerButton(page, 'Image suivante').click()
-    await expect(viewerCounter(page)).toHaveText('1 / 3')
   })
 
   test('+ zoome d’une unité jusqu’à ×4, puis reste sans effet', async ({ page }) => {
@@ -215,7 +201,7 @@ test.describe('à trois images', () => {
     }
   })
 
-  test('aucun bouton de zoom (décision 8) : la fermeture et les flèches, qu’aucun zoom ne désactive', async ({
+  test('aucun bouton de zoom (décision 8) : la fermeture seule, qu’aucun zoom ne désactive', async ({
     page,
   }) => {
     await openViewer(page)
@@ -230,11 +216,7 @@ test.describe('à trois images', () => {
     for (const scale of [1, 2, 3, 4]) {
       if (scale > 1) await page.keyboard.press('+')
       expect(await transformOf(page)).toBe(`translate(0px, 0px) scale(${scale})`)
-      expect(await controls()).toEqual([
-        ['Fermer l’image', false],
-        ['Image précédente', false],
-        ['Image suivante', false],
-      ])
+      expect(await controls()).toEqual([['Fermer l’image', false]])
     }
   })
 
@@ -245,7 +227,6 @@ test.describe('à trois images', () => {
       await openViewer(page)
 
       for (const key of ['+', '-', 'ArrowRight']) await page.keyboard.press(`${modifier}+${key}`)
-      await expect(viewerCounter(page)).toHaveText('1 / 3')
       expect(await transformOf(page)).toBe(FIT)
 
       await page.keyboard.press('+')
@@ -258,9 +239,6 @@ test.describe('à trois images', () => {
     page,
   }) => {
     await openViewer(page)
-
-    await page.keyboard.press('Shift+ArrowRight')
-    await expect(viewerCounter(page)).toHaveText('1 / 3')
 
     await page.keyboard.press('Shift++')
     expect(await transformOf(page)).toBe('translate(0px, 0px) scale(2)')
@@ -308,7 +286,7 @@ test.describe('les fermetures', () => {
   }) => {
     await openViewer(page)
     const image = (await viewerImage(page).boundingBox())!
-    // Hors de l'image, des flèches et de « Fermer l'image » : le coin haut gauche de la zone.
+    // Hors de l'image et de « Fermer l'image » : le coin haut gauche de la zone.
     const background = { x: 60, y: 60 }
     expect(background.x < image.x || background.y < image.y).toBe(true)
 
@@ -324,30 +302,32 @@ test.describe('les fermetures', () => {
 
   test('rouverte, la couche repart de ×1 sur l’image courante', async ({ page }) => {
     await openViewer(page)
-    await viewerButton(page, 'Image suivante').click()
     await page.keyboard.press('+')
     await page.keyboard.press('Escape')
     await expect(viewer(page)).toHaveCount(0)
+    await nextImage(page).click()
 
     await openViewer(page)
 
-    await expect(viewerCounter(page)).toHaveText('2 / 3')
+    await expect(viewerImage(page)).toHaveAccessibleName(CAPTIONS[1])
     expect(await transformOf(page)).toBe(FIT)
   })
 })
 
 test.describe('le retour du navigateur, couche ouverte', () => {
-  /** La fiche ouverte depuis sa carte, qui a son entrée d'historique, puis sa couche. */
+  /**
+   * La fiche ouverte depuis sa carte, qui a son entrée d'historique, sa galerie sur la dernière
+   * image, puis sa couche.
+   */
   test.beforeEach(async ({ page }) => {
     await openFromTable(page, [ficheProject({ gallery: THREE_IMAGES })])
+    await previousImage(page).click()
     await openViewer(page)
   })
 
   test('ferme la couche avec la fiche, d’un seul pas : l’adresse est / et la couche déjà sortie, sur l’image vue', async ({
     page,
   }) => {
-    await page.keyboard.press('ArrowLeft')
-    await expect(viewerCounter(page)).toHaveText('3 / 3')
     await freezeAnimations(page)
 
     await page.goBack()
@@ -357,7 +337,7 @@ test.describe('le retour du navigateur, couche ouverte', () => {
     await expect(leaving).toHaveAttribute('data-state', 'closed')
     // La galerie garde l'image vue, où la couverture reparaît en fondu (spec §4.6) ; la couche qui
     // s'efface garde la sienne.
-    await expect(leaving.locator('.project-gallery-counter')).toHaveText('3 / 3')
+    await expect(leaving.locator('.project-gallery-caption')).toHaveText(CAPTIONS[2])
   })
 
   test('ne laisse ni fiche ni couche, le focus rendu à la carte', async ({ page }) => {
@@ -367,21 +347,6 @@ test.describe('le retour du navigateur, couche ouverte', () => {
     await expectClosed(page)
     await expect(cards(page).first()).toBeFocused()
   })
-})
-
-test('une image seule : ni flèches ni compteur, le zoom disponible', async ({ page }) => {
-  await arriveAt(page, { gallery: ONE_IMAGE })
-  await openViewer(page)
-
-  await expect(viewerButton(page, 'Image précédente')).toHaveCount(0)
-  await expect(viewerButton(page, 'Image suivante')).toHaveCount(0)
-  await expect(viewerCounter(page)).toHaveCount(0)
-  await expect(viewerCaption(page)).toHaveText(CAPTIONS[0])
-
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('+')
-
-  expect(await transformOf(page)).toBe('translate(0px, 0px) scale(2)')
 })
 
 test('un toucher sur l’image ouvre la couche', async ({ page, isMobile }) => {
@@ -402,9 +367,8 @@ for (const mode of ['light', 'dark'] as const) {
     await page.evaluate((forced) => (document.documentElement.dataset.theme = forced), mode)
     await openViewer(page)
     // Les valeurs sombres de §2.1, résolues comme le navigateur les sérialise.
-    const [bg, ink, ink2] = await resolveAll(page, [
+    const [bg, ink2] = await resolveAll(page, [
       ['color', '#1C1A17'],
-      ['color', '#EDE6DA'],
       ['color', '#A69C8F'],
     ])
 
@@ -412,9 +376,7 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(viewer(page)).toHaveCSS('background-color', bg)
     await expect(viewer(page)).toHaveCSS('color-scheme', 'dark')
     await expect(viewerCaption(page)).toHaveCSS('color', ink2)
-    await expect(viewerCounter(page)).toHaveCSS('color', ink2)
     await expect(closeImageButton(page)).toHaveCSS('color', ink2)
-    await expect(viewerButton(page, 'Image suivante')).toHaveCSS('color', ink)
     await expectNoViolations(page)
   })
 }
@@ -459,9 +421,7 @@ test.describe('« Agrandir l’image » et la loupe', () => {
   })
 })
 
-test('le zoom glisse en 240 ms, par la courbe --ease-out ; changer d’image ne glisse pas', async ({
-  page,
-}) => {
+test('le zoom glisse en 240 ms, par la courbe --ease-out', async ({ page }) => {
   await arriveAt(page, { gallery: THREE_IMAGES })
   const [curve] = await resolveAll(page, [['transition-timing-function', 'var(--ease-out)']])
   await openViewer(page)
@@ -474,12 +434,6 @@ test('le zoom glisse en 240 ms, par la courbe --ease-out ; changer d’image ne 
     { layer: 'image-viewer-image', property: 'transform', duration: '0.24s' },
   ])
   await expect(viewerImage(page)).toHaveCSS('transition-timing-function', curve)
-
-  await viewerButton(page, 'Image suivante').click()
-  await settle(page)
-
-  expect(await transitions('image-viewer-image')).toHaveLength(1)
-  expect(await transformOf(page)).toBe(FIT)
 })
 
 test('sous la CSP de production, la couche s’ouvre, zoome et se ferme sans violation', async ({
@@ -511,170 +465,4 @@ test('ouverture et fermeture par fondu de 240 ms, par la courbe --ease-out', asy
     { name: 'project-in', duration: '0.24s', curve },
     { name: 'project-out', duration: '0.24s', curve },
   ])
-})
-
-test.describe('une vidéo (#291)', () => {
-  const viewerVideo = (page: Page) => viewer(page).locator('video')
-
-  test.describe('lancée dans la galerie', () => {
-    test.beforeEach(async ({ page }) => {
-      await arriveAt(page, { gallery: VIDEO_FIRST })
-      await launchVideo(page)
-    })
-
-    test('mise en pause dans la galerie, le plein écran la reprend à son instant, en pause', async ({
-      page,
-    }) => {
-      const left = await galleryVideo(page).evaluate((video: HTMLVideoElement) => {
-        video.pause()
-        return video.currentTime
-      })
-
-      await openViewer(page)
-
-      await expect.poll(() => playState(viewerVideo(page))).toEqual({ time: left, paused: true })
-    })
-
-    test('en lecture, le plein écran la reprend où elle en était, en lecture, sans zoom ni plein écran natif', async ({
-      page,
-    }) => {
-      await openViewer(page)
-
-      const video = viewerVideo(page)
-      await expect.poll(async () => (await playState(video)).paused).toBe(false)
-      const { time: opened, paused } = await playState(galleryVideo(page))
-      expect(paused).toBe(true)
-      expect((await playState(video)).time).toBeGreaterThanOrEqual(opened)
-      await expect(video).toHaveAttribute('controlslist', 'nofullscreen')
-
-      const box = (await video.boundingBox())!
-      await page.keyboard.press('+')
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 4)
-      await page.mouse.wheel(0, -300)
-      await expect(page.locator('.image-viewer-zone')).not.toHaveAttribute('data-zoomed')
-      expect(await video.boundingBox()).toEqual(box)
-    })
-
-    test('à la fermeture, la galerie la garde à l’instant où la couche l’a laissée, en pause', async ({
-      page,
-    }) => {
-      await openViewer(page)
-      const video = viewerVideo(page)
-      const { time: opened } = await playState(galleryVideo(page))
-      await expect.poll(async () => (await playState(video)).time).toBeGreaterThan(opened + 0.5)
-      const played = (await playState(video)).time
-      // Avant sa fin, près de 4 s : une vidéo finie serait en pause d'elle-même.
-      expect(played).toBeLessThan(3.5)
-
-      await page.keyboard.press('Escape')
-
-      await expect(viewer(page)).toHaveCount(0)
-      await expect
-        .poll(async () => (await playState(galleryVideo(page))).time)
-        .toBeGreaterThanOrEqual(played)
-      expect((await playState(galleryVideo(page))).paused).toBe(true)
-    })
-
-    test('changer d’élément dans la couche la met en pause sans la rembobiner ; on la retrouve à son instant', async ({
-      page,
-    }) => {
-      await openViewer(page)
-      const { time: opened } = await playState(galleryVideo(page))
-      await expect.poll(async () => (await playState(viewerVideo(page))).time).toBeGreaterThan(opened + 0.3)
-      const played = (await playState(viewerVideo(page))).time
-      // Avant sa fin, près de 4 s : une vidéo finie serait en pause d'elle-même.
-      expect(played).toBeLessThan(3.5)
-
-      await viewerButton(page, 'Image suivante').click()
-      await expect(viewerCounter(page)).toHaveText('2 / 2')
-      await viewerButton(page, 'Image précédente').click()
-
-      await expect.poll(async () => (await playState(viewerVideo(page))).time).toBeGreaterThanOrEqual(played)
-      expect((await playState(viewerVideo(page))).paused).toBe(true)
-    })
-
-    test('← et → sur la vidéo qui a le focus restent à ses commandes : la couche ne change pas d’élément', async ({
-      page,
-    }) => {
-      await openViewer(page)
-
-      await viewerVideo(page).focus()
-
-      // Chaque touche vérifiée seule : à deux éléments, la seconde ramènerait la première.
-      for (const key of ['ArrowRight', 'ArrowLeft']) {
-        await page.keyboard.press(key)
-        await expect(viewerCounter(page)).toHaveText('1 / 2')
-      }
-    })
-
-    test('ses sous-titres sont une piste « captions » en français, proposée sans être affichée', async ({
-      page,
-    }) => {
-      await openViewer(page)
-
-      const track = await viewerVideo(page).evaluate(({ textTracks }: HTMLVideoElement) => {
-        const { kind, language, label, mode } = textTracks[0]
-        return { count: textTracks.length, kind, language, label, mode }
-      })
-      expect(track).toEqual({
-        count: 1,
-        kind: 'captions',
-        language: 'fr',
-        label: 'Français',
-        mode: 'disabled',
-      })
-    })
-
-    test("dans la couche, ni balayage ni double tape n'agissent sur la vidéo lancée", async ({
-      page,
-      isMobile,
-    }) => {
-      test.skip(!isMobile, 'tactile')
-      await openViewer(page)
-      await expect(viewerVideo(page)).toBeVisible()
-      const box = (await viewerVideo(page).boundingBox())!
-
-      // De droite à gauche, sur la moitié de la largeur : bien plus que les 40 px d'un balayage.
-      const middle = box.y + box.height / 2
-      await fingers(page, [
-        [
-          { x: box.x + box.width * 0.75, y: middle },
-          { x: box.x + box.width * 0.25, y: middle },
-        ],
-      ])
-      await expect(viewerCounter(page)).toHaveText('1 / 2')
-
-      await doubleTap(page, { x: box.x + box.width / 2, y: middle })
-      await expect(page.locator('.image-viewer-zone')).not.toHaveAttribute('data-zoomed')
-      expect(await viewerVideo(page).boundingBox()).toEqual(box)
-    })
-  })
-
-  for (const [name, launch] of [
-    ['« Lire la vidéo »', (page: Page) => playButton(page, viewer).click()],
-    [
-      'un clic sur l’aperçu, hors du bouton',
-      async (page: Page) => {
-        const { x, y } = (await viewer(page).getByRole('img', { name: VIDEO_CAPTION }).boundingBox())!
-        await page.mouse.click(x + 40, y + 40)
-      },
-    ],
-  ] as const) {
-    test(`ouverte sur l’aperçu, la couche lance la vidéo par ${name} ; fermée, la galerie la garde, en pause`, async ({
-      page,
-    }) => {
-      await arriveAt(page, { gallery: VIDEO_FIRST })
-      await openViewer(page)
-      await expect(viewerVideo(page)).toHaveCount(0)
-
-      await launch(page)
-
-      await expect.poll(async () => (await playState(viewerVideo(page))).time).toBeGreaterThan(0.5)
-      await expect(viewerVideo(page)).toBeFocused()
-      await page.keyboard.press('Escape')
-      await expect(viewer(page)).toHaveCount(0)
-      await expect.poll(async () => (await playState(galleryVideo(page))).time).toBeGreaterThan(0.5)
-      expect((await playState(galleryVideo(page))).paused).toBe(true)
-    })
-  }
 })

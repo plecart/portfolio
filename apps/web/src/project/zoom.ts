@@ -36,8 +36,8 @@ const DOUBLE_TAP_SCALE = 2
 /**
  * Le facteur sous lequel une vue revient à l'image entière, à la fin d'un pincement ou d'une
  * molette : un pincement de 100 à 102 px laisserait ×1,02, que l'œil ne distingue pas de ×1, et la
- * couche se croirait zoomée — le glisser déplacerait l'image, et ni ← → ni le balayage ne
- * changeraient d'image. Un cran de molette de 100 px zoome de 15 %, au-dessus.
+ * couche se croirait zoomée — le glisser et les flèches déplaceraient l'image. Un cran de molette
+ * de 100 px zoome de 15 %, au-dessus.
  */
 const SNAP_SCALE = 1.05
 
