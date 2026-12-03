@@ -217,7 +217,7 @@ Page, colonne de lecture de la fiche et, sur téléphone, son panneau : `scrollb
 | Contenu de la fiche : entrée / sortie | 200 ms (+ 8 px) / 150 ms | `--ease-out` |
 | Galerie (glissement) | 240 ms | `--ease-out` |
 | Plein écran : fondu d'ouverture et de fermeture | 240 ms | `--ease-out` |
-| Plein écran : zoom au double clic et aux touches, déplacement aux touches (aucune transition au glisser, à la molette, au pincement ; changer d'image est instantané) | 240 ms | `--ease-out` |
+| Plein écran : zoom au double clic et aux touches, déplacement aux touches (aucune transition au glisser, à la molette, au pincement) | 240 ms | `--ease-out` |
 | Post-it lien (survol, −2 px) / liens de l'auteur (survol, −2 px) | 150 ms / 240 ms | `--ease-out` |
 | Arrivée directe : entrée / sortie | 200 ms / 150 ms | `--ease-out` |
 | Pulsation des cadres vides | 1,8 s, infinie | `--ease-in-out` |
