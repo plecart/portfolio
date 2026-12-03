@@ -67,11 +67,25 @@ const trackCaptions = (page: Page) =>
     .locator('.project-gallery-image')
     .evaluateAll((images: HTMLImageElement[]) => images.map(({ alt }) => alt))
 
-/** Attend le cadre sans commande : ni flèches ni compteur. */
-async function expectNoCommands(page: Page) {
+/** Attend le cadre sans flèches : ni « Image précédente » ni « Image suivante » dans l'arbre. */
+async function expectNoArrows(page: Page) {
   await expect(previousImage(page)).toHaveCount(0)
   await expect(nextImage(page)).toHaveCount(0)
+}
+
+/** Attend le cadre sans commande : ni flèches ni compteur. */
+async function expectNoCommands(page: Page) {
+  await expectNoArrows(page)
   await expect(counter(page)).toHaveCount(0)
+}
+
+/**
+ * → au clavier, depuis « Fermer la fiche » : hors de la vidéo, il change d'élément, même pendant sa
+ * lecture, qui retire les flèches (#322).
+ */
+async function nextByKey(page: Page) {
+  await closeButton(page).focus()
+  await page.keyboard.press('ArrowRight')
 }
 
 /**
@@ -673,7 +687,7 @@ test.describe('une vidéo (#291)', () => {
       await prepare(page)
 
       await expect(expandButton(page)).toHaveCount(0)
-      await nextImage(page).click()
+      await nextByKey(page)
       await expect(expandButton(page)).toBeVisible()
     })
   }
@@ -688,43 +702,33 @@ test.describe('une vidéo (#291)', () => {
   })
 
   /**
-   * Les chemins de la galerie qui quittent une vidéo lancée, puis y ramènent. Le balayage n'en est
-   * pas un : lancée, la vidéo ne se balaie plus (« au doigt », plus bas).
+   * Des trois voies qui changent d'élément — les flèches, ← et →, le balayage —, une vidéo qui joue
+   * ne se quitte que par le clavier : sa lecture retire les flèches (#322, plus bas), et lancée,
+   * elle ne se balaie plus (« au doigt », plus bas).
    */
-  for (const [path, leaveVideo] of [
-    ['« Image suivante »', (page: Page) => nextImage(page).click()],
-    [
-      '→ au clavier, hors de la vidéo',
-      async (page: Page) => {
-        await closeButton(page).focus()
-        await page.keyboard.press('ArrowRight')
-      },
-    ],
-  ] as const) {
-    test(`quittée par ${path}, la vidéo est en pause sans être rembobinée ; on la retrouve à son instant`, async ({
-      page,
-    }) => {
-      await arriveAt(page, { gallery: VIDEO_FIRST })
-      await launchVideo(page)
+  test('quittée par → au clavier, hors d’elle, la vidéo est en pause sans être rembobinée ; on la retrouve à son instant', async ({
+    page,
+  }) => {
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    await launchVideo(page)
 
-      await leaveVideo(page)
-      await expect(caption(page)).toHaveText(CAPTIONS[0])
+    await nextByKey(page)
+    await expect(caption(page)).toHaveText(CAPTIONS[0])
 
-      // En pause dans la seconde, bien avant sa fin, près de 4 s : la pause vient du changement
-      // d'élément.
-      const video = galleryVideo(page)
-      await expect.poll(async () => (await playState(video)).paused, { timeout: 1000 }).toBe(true)
-      const left = await playState(video)
-      expect(left.time).toBeGreaterThan(0.5)
-      expect(left.time).toBeLessThan(3)
+    // En pause dans la seconde, bien avant sa fin, près de 4 s : la pause vient du changement
+    // d'élément.
+    const video = galleryVideo(page)
+    await expect.poll(async () => (await playState(video)).paused, { timeout: 1000 }).toBe(true)
+    const left = await playState(video)
+    expect(left.time).toBeGreaterThan(0.5)
+    expect(left.time).toBeLessThan(3)
 
-      await previousImage(page).click()
-      await expect(caption(page)).toHaveText(VIDEO_CAPTION)
-      // Rien ne la relance : un temps plus tard, elle n'a pas bougé.
-      await page.waitForTimeout(500)
-      expect(await playState(video)).toEqual(left)
-    })
-  }
+    await previousImage(page).click()
+    await expect(caption(page)).toHaveText(VIDEO_CAPTION)
+    // Rien ne la relance : un temps plus tard, elle n'a pas bougé.
+    await page.waitForTimeout(500)
+    expect(await playState(video)).toEqual(left)
+  })
 
   test('images et vidéos défilent dans l’ordre de l’admin, et le compteur les compte', async ({
     page,
@@ -761,7 +765,7 @@ test.describe('une vidéo (#291)', () => {
 
     await arriveAt(page, { gallery: VIDEO_FIRST })
     await launchVideo(page)
-    await nextImage(page).click()
+    await nextByKey(page)
     await openViewer(page)
     await page.keyboard.press('Escape')
     await expect(viewer(page)).toHaveCount(0)
@@ -801,6 +805,79 @@ test.describe('une vidéo (#291)', () => {
       await touch(page, -60, 0, 'touchEnd')
       await expect(caption(page)).toHaveText(VIDEO_CAPTION)
       await expect(counter(page)).toHaveText('1 / 2')
+    })
+  })
+
+  test.describe('les flèches, tant que la vidéo montrée joue (#322)', () => {
+    test.beforeEach(async ({ page }) => {
+      await arriveAt(page, { gallery: VIDEO_FIRST })
+      await launchVideo(page)
+    })
+
+    test('elles sont retirées, hors de la tabulation ; « Fermer la fiche » reste', async ({ page }) => {
+      await expectNoArrows(page)
+      await expect(closeButton(page)).toBeVisible()
+
+      // De la vidéo, Tab sort du cadre sans s'arrêter sur elles.
+      await expect(galleryVideo(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(frame(page).locator(':focus')).toHaveCount(0)
+    })
+
+    test('le pointeur qui passe sur le cadre ne les ramène pas', async ({ page }) => {
+      const { x, y, width, height } = (await frame(page).boundingBox())!
+
+      await page.mouse.move(x + 20, y + 20)
+      await page.mouse.move(x + width / 2, y + height / 2, { steps: 4 })
+
+      await expectNoArrows(page)
+    })
+
+    for (const [moment, stop] of [
+      ['à la pause', (video: HTMLVideoElement) => video.pause()],
+      [
+        'à la fin',
+        (video: HTMLVideoElement) => {
+          video.currentTime = video.duration
+        },
+      ],
+    ] as const) {
+      test(`${moment}, elles reviennent`, async ({ page }) => {
+        await galleryVideo(page).evaluate(stop)
+
+        await expect(previousImage(page)).toBeVisible()
+        await expect(nextImage(page)).toBeVisible()
+      })
+    }
+
+    test('relancée hors de la page — touche multimédia, image incrustée —, elle prend le focus de la flèche qu’elle retire', async ({
+      page,
+    }) => {
+      const video = galleryVideo(page)
+      await video.evaluate((element: HTMLVideoElement) => element.pause())
+      await nextImage(page).focus()
+
+      await video.evaluate((element: HTMLVideoElement) => element.play())
+
+      await expectNoArrows(page)
+      await expect(video).toBeFocused()
+    })
+
+    test('la fiche fermée pendant la lecture : la pause qu’impose sa fermeture ne les ramène pas', async ({
+      page,
+    }) => {
+      // Figée, la fiche reste dans son fondu de sortie, et la pause se guette avant le clic.
+      await freezeAnimations(page)
+      const pauses = await galleryVideo(page).evaluateHandle((video: HTMLVideoElement) => ({
+        paused: new Promise((resolve) => video.addEventListener('pause', resolve, { once: true })),
+      }))
+
+      await closeButton(page).click()
+      await pauses.evaluate(({ paused }) => paused)
+
+      // Par leur classe, celle que lit la chorégraphie (§4.6), dans la fiche qui se ferme.
+      await expect(panel(page)).toHaveAttribute('data-state', 'closed')
+      await expect(page.locator('.project-gallery-arrow')).toHaveCount(0)
     })
   })
 })
