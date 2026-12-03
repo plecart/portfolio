@@ -597,17 +597,14 @@ test('le panneau : papier, ombre soulevée, z-index 30, sans voile', async ({ pa
   await expect(page.locator('body > [data-state]')).toHaveCount(1)
 })
 
-test('« Fermer la fiche » : 36 px, en haut à droite, à 8 px des bords, papier, disque', async ({
-  page,
-}) => {
+// Sa teinte, celle des pastilles posées sur la photo : `project-gallery.spec.ts`.
+test('« Fermer la fiche » : 36 px, en haut à droite, à 8 px des bords, disque', async ({ page }) => {
   await openFromTable(page, PROJECTS)
   const box = (await panel(page).boundingBox())!
-  const [paper] = await resolveAll(page, [['background-color', 'var(--paper)']])
 
   const button = (await closeButton(page).boundingBox())!
 
   expect(button).toEqual({ x: box.x + box.width - 44, y: box.y + 8, width: 36, height: 36 })
-  await expect(closeButton(page)).toHaveCSS('background-color', paper)
   const radius = await closeButton(page).evaluate(
     (element) => getComputedStyle(element).borderTopLeftRadius,
   )

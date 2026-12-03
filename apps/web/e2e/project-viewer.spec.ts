@@ -367,8 +367,9 @@ for (const mode of ['light', 'dark'] as const) {
     await page.evaluate((forced) => (document.documentElement.dataset.theme = forced), mode)
     await openViewer(page)
     // Les valeurs sombres de §2.1, résolues comme le navigateur les sérialise.
-    const [bg, ink2] = await resolveAll(page, [
+    const [bg, paper, ink2] = await resolveAll(page, [
       ['color', '#1C1A17'],
+      ['color', '#2B2724'],
       ['color', '#A69C8F'],
     ])
 
@@ -376,6 +377,9 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(viewer(page)).toHaveCSS('background-color', bg)
     await expect(viewer(page)).toHaveCSS('color-scheme', 'dark')
     await expect(viewerCaption(page)).toHaveCSS('color', ink2)
+    // « Fermer l'image » garde son papier plein, sans la teinte des pastilles de la fiche (#322).
+    await expect(closeImageButton(page)).toHaveCSS('background-color', paper)
+    await expect(closeImageButton(page)).toHaveCSS('backdrop-filter', 'none')
     await expect(closeImageButton(page)).toHaveCSS('color', ink2)
     await expectNoViolations(page)
   })
@@ -386,15 +390,10 @@ test.describe('« Agrandir l’image » et la loupe', () => {
     ['trois images', THREE_IMAGES],
     ['une image', ONE_IMAGE],
   ] as const) {
-    test(`à ${count} : 36 px, rond, à 8 px du coin bas droit du cadre, --paper à 88 %, --ink`, async ({
-      page,
-    }) => {
+    // Sa teinte, celle des pastilles posées sur la photo : `project-gallery.spec.ts`.
+    test(`à ${count} : 36 px, rond, à 8 px du coin bas droit du cadre`, async ({ page }) => {
       await arriveAt(page, { gallery: [...images] })
       const frame = (await page.locator('.project-gallery-frame').boundingBox())!
-      const [paper, ink] = await resolveAll(page, [
-        ['background-color', 'color-mix(in srgb, var(--paper) 88%, transparent)'],
-        ['color', 'var(--ink)'],
-      ])
 
       expect(await expandButton(page).boundingBox()).toEqual({
         x: frame.x + frame.width - 44,
@@ -403,8 +402,6 @@ test.describe('« Agrandir l’image » et la loupe', () => {
         height: 36,
       })
       await expect(expandButton(page)).toHaveCSS('border-radius', '50%')
-      await expect(expandButton(page)).toHaveCSS('background-color', paper)
-      await expect(expandButton(page)).toHaveCSS('color', ink)
       await expect(expandButton(page).locator('svg')).toHaveAttribute('aria-hidden', 'true')
       expect(await expandButton(page).locator('svg').boundingBox()).toMatchObject({
         width: 18,

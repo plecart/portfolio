@@ -3,7 +3,7 @@
  * commandes et ce qu'elle tient du panneau, aux deux largeurs. Toutes les images d'une fiche
  * partagent leur fichier ; la légende, l'accessibilité et la position disent laquelle est montrée.
  */
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { API_ORIGIN, expect, holdRequests, serveProjects, test } from './api.ts'
 import { resolveAll, settle } from './css.ts'
 import {
@@ -387,15 +387,9 @@ test.describe('les repères de §3.2 et §4.4', () => {
     await expect(frame(page)).toHaveCSS('touch-action', 'pan-y pinch-zoom')
   })
 
-  test('les flèches : 36 px, rondes, centrées, à 8 px des bords, --paper à 88 %, --ink', async ({
-    page,
-  }) => {
+  test('les flèches : 36 px, rondes, centrées, à 8 px des bords', async ({ page }) => {
     await arriveAt(page, { gallery: THREE_IMAGES })
     const box = (await frame(page).boundingBox())!
-    const [paper, ink] = await resolveAll(page, [
-      ['background-color', 'color-mix(in srgb, var(--paper) 88%, transparent)'],
-      ['color', 'var(--ink)'],
-    ])
     const middle = box.y + box.height / 2 - 18
 
     expect(await previousImage(page).boundingBox()).toEqual({
@@ -412,11 +406,32 @@ test.describe('les repères de §3.2 et §4.4', () => {
     })
     for (const arrow of [previousImage(page), nextImage(page)]) {
       await expect(arrow).toHaveCSS('border-radius', '50%')
-      await expect(arrow).toHaveCSS('background-color', paper)
-      await expect(arrow).toHaveCSS('color', ink)
       await expect(arrow.locator('svg')).toHaveAttribute('aria-hidden', 'true')
       expect(await arrow.locator('svg').boundingBox()).toMatchObject({ width: 18, height: 18 })
     }
+  })
+
+  test('les pastilles posées sur la photo : --paper à 57 % sous un flou de 8 px, icône --ink', async ({
+    page,
+  }) => {
+    // « Fermer la fiche », les flèches et « Lire la vidéo » sur l'aperçu d'une vidéo ; « Agrandir
+    // l'image » sur l'image voisine.
+    await arriveAt(page, { gallery: VIDEO_FIRST })
+    const [tint, ink] = await resolveAll(page, [
+      ['background-color', 'color-mix(in srgb, var(--paper) 57%, transparent)'],
+      ['color', 'var(--ink)'],
+    ])
+    const expectPastilles = async (pastilles: Locator[]) => {
+      for (const pastille of pastilles) {
+        await expect(pastille).toHaveCSS('background-color', tint)
+        await expect(pastille).toHaveCSS('backdrop-filter', 'blur(8px)')
+        await expect(pastille).toHaveCSS('color', ink)
+      }
+    }
+
+    await expectPastilles([closeButton(page), previousImage(page), nextImage(page), playButton(page)])
+    await nextImage(page).click()
+    await expectPastilles([expandButton(page)])
   })
 
   test('la barre : 13 px --ink-2, chiffres tabulaires, légende à gauche, compteur à droite', async ({

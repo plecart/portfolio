@@ -179,19 +179,30 @@
     }
   }
 
-  /* Les boutons posés sur l'image (§4.4, #243, #291) : 36 px, ronds, `--paper` à 88 %, `--ink`. */
+  /* Les pastilles posées sur la photo (§2.1, §3.2, §4.4 ; #322) : 36 px, rondes, `--paper` à 57 %
+     sous un flou de 8 px, icône `--ink` — la teinte la plus transparente qui tient l'icône à 3:1
+     sur une image noire comme blanche (§6.2). Le build pose le préfixe `-webkit-` du flou (Lightning
+     CSS, cibles de Tailwind). « Fermer la fiche » se place par ses utilitaires (`ProjectDialog`),
+     les autres sur le cadre de la galerie. */
+  .project-close,
   .project-gallery-arrow,
   .project-gallery-expand,
   .project-gallery-play {
-    position: absolute;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background-color: color-mix(in srgb, var(--paper) 88%, transparent);
+    background-color: color-mix(in srgb, var(--paper) 57%, transparent);
+    backdrop-filter: blur(8px);
     color: var(--ink);
+  }
+
+  .project-gallery-arrow,
+  .project-gallery-expand,
+  .project-gallery-play {
+    position: absolute;
   }
 
   /* Les flèches, centrées verticalement dans le cadre. */
