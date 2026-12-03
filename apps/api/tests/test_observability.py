@@ -2,7 +2,7 @@
 événement en production et un rendu lisible en développement, pour les loggers de l'application
 comme pour ceux des bibliothèques ; une configuration posée une fois, que le worker garde ; un
 identifiant de corrélation par requête HTTP et par exécution de tâche ; les erreurs remontées à
-Sentry, et rien sans DSN ; rien de personnel, ni dans Sentry ni dans les journaux.
+Sentry, et rien sans DSN ; rien de personnel, ni dans Sentry (ADR 0034) ni dans les journaux.
 
 La configuration se pose à l'import des réglages, une fois par processus : elle s'éprouve par un
 sous-processus neuf, comme `gunicorn` ou `celery -A config worker` le démarrent
