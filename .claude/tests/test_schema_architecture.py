@@ -5,9 +5,9 @@ Le validateur reçoit les icônes disponibles en paramètre : les cas d'erreur s
 témoin écrit ici, sans disque ; seule la description de pacome.dev se valide contre le dossier
 d'icônes réel du skill. Chaque cas d'erreur part de `BASE`, une description valide qui porte
 chaque structure de la forme — sections côte à côte, section imbriquée, demi-colonne, secret,
-étiquette, nom posé sous ou au-dessus des cartes —, et n'y change qu'une valeur. Les cas s'écrivent en littéraux, jamais dérivés des
-constantes du script (`cycle-pr/references/tests.md`, « Le rouge se constate, il ne se suppose
-pas »).
+étiquette, nom posé sous ou au-dessus des cartes —, et n'y change qu'une valeur. Les cas
+s'écrivent en littéraux, jamais dérivés des constantes du script (`cycle-pr/references/tests.md`,
+« Le rouge se constate, il ne se suppose pas »).
 """
 
 import codecs
