@@ -19,7 +19,7 @@ from testcontainers.core.container import DockerContainer
 # les extensions du développement (ADR 0005). `test_compose.py` tient l'égalité des deux.
 POSTGRES_IMAGE = (
     "pgvector/pgvector:0.8.7-pg16-trixie"
-    "@sha256:40d828eda66737aaacb934387a337babf1455ebd56e9bdd13fc08e211257c972"
+    "@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8"
 )
 
 # Docker peut ne pas répondre, ou répondre et refuser — un tirage d'image raté, par exemple : le

@@ -25,7 +25,7 @@ services:
     # et Dependabot les tient à jour (`.github/dependabot.yml`). Debian 13 (`trixie`) : la 12 est
     # sortie du support de sécurité régulier (ADR 0014), et changer de bibliothèque C avant toute
     # donnée de production évite d'en réindexer une pour l'ordre de tri (brief de #16, décision 5).
-    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:40d828eda66737aaacb934387a337babf1455ebd56e9bdd13fc08e211257c972
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
