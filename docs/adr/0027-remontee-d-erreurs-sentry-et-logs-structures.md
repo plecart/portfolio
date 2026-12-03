@@ -48,10 +48,8 @@ de la sauvegarde, et #23 l'a branché (`BACKUP_PING_URL`).
 - **Sentry** reçoit les erreurs de `api` et de `worker`, rien de `apps/web/`. Erreurs seulement :
   ni traces de performance (`traces_sample_rate` absent) ni OpenTelemetry (cadrage §6.7). Le SDK
   s'initialise depuis un DSN lu par `Env` ; sans DSN, il ne s'initialise pas — développement, tests,
-  CI. Ce qu'il collecte s'écrit en entier dans l'option `data_collection` de `sentry-sdk` 3, chaque
-  catégorie nommée et fermée — ni identité ni adresse IP, ni cookie, ni en-tête, ni corps de
-  requête, ni paramètre d'URL, ni variable locale —, sauf le contexte de code source autour de la
-  ligne fautive. L'environnement Sentry se déduit de `DEBUG`.
+  CI. `send_default_pii` reste faux : ni adresse IP, ni cookie, ni en-tête d'autorisation, ni corps
+  de requête, ni identifiant de l'auteur. L'environnement Sentry se déduit de `DEBUG`.
 - **Organisation en région UE (Francfort)**, choisie à sa création : « once selected, your data
   storage location can't be changed » ; « The only way to switch it is by creating a new
   organization » ([Data Storage Location](https://docs.sentry.io/organization/data-storage-location/),

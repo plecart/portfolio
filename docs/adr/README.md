@@ -45,13 +45,14 @@ indexé dans le RAG de la phase 2 et cité par la fiche du méta-projet.
 | [0024](0024-markdown-to-jsx-poids-et-html-brut.md) | `markdown-to-jsx` : poids mesuré et HTML brut désactivé | D51 (corrige deux énoncés de 0010) | accepté |
 | [0025](0025-tests-de-la-pipeline-avec-elle-sur-son-delta.md) | Les tests de la pipeline vivent avec elle et tournent sur son delta | D69 (remplace le point « la suite du back porte aussi les tests de la pipeline » de 0017) | accepté ; points « sur un push vers `main`, toujours » et « et sur chaque push vers `main` » remplacés par 0031 |
 | [0026](0026-schema-d-architecture-hors-ligne-et-playwright-python.md) | Le schéma d'architecture : rendu hors ligne, export par Playwright Python | D70 | accepté ; points « 1200 × 1200 px » et « facteur d'échelle 1 » remplacés par 0028 |
-| [0027](0027-remontee-d-erreurs-sentry-et-logs-structures.md) | Remontée d'erreurs Sentry et logs structurés | D71 | accepté |
+| [0027](0027-remontee-d-erreurs-sentry-et-logs-structures.md) | Remontée d'erreurs Sentry et logs structurés | D71 | accepté ; énoncé « `send_default_pii` » remplacé par 0034 |
 | [0028](0028-couverture-et-schema-a-2400-px.md) | La couverture et le schéma d'architecture à 2400 px de côté | D72 (remplace le point « échelle … 1200 px plafonnent » de 0015, les points « 1200 × 1200 px » et « facteur d'échelle 1 » de 0026, et le point du côté de D70) | accepté |
 | [0029](0029-fusion-explicite-du-trunk-dans-les-runs-de-pr.md) | Les runs de PR fusionnent eux-mêmes la tête au trunk courant | D73 (remplace le point 1 de § Décision et un point de § Conséquences de 0019) | accepté |
 | [0030](0030-routes-de-l-hote-du-site-et-statut-404.md) | Routes de l'hôte du site : fichiers de découverte servis par Django, statut 404 | D74 (remplace le repli `try_files` et le point « routage » de 0008) | accepté |
 | [0031](0031-chaque-verification-de-la-ci-a-un-seul-endroit.md) | Chaque vérification de la CI tourne à un seul endroit | D75 (remplace des points de 0014, 0017, 0019 et 0025) | accepté ; points « Une vérification tourne à un seul endroit », « Le push sur `main` livre », 1, 3 et 4 de § Décision, une conséquence positive et quatre risques de § Conséquences, la re-mesure et la condition « Un rouge du run hebdomadaire » de § Conditions de réexamen remplacés par 0032 |
 | [0032](0032-ci-parallele-et-rejouee-sur-main.md) | La CI d'un dépôt public : vérifications en parallèle, rejouées sur `main` | D78 (remplace des points de 0017, 0019 et 0031) | accepté ; décision (b3), trois risques acceptés de § Conséquences et la condition « Un merge sans changement d'image » remplacés par 0033 |
 | [0033](0033-mise-en-production-a-la-publication-d-une-release.md) | La mise en production à la publication d'une release | D80 (remplace des points de 0014 et 0032) | accepté |
+| [0034](0034-collecte-de-sentry-3-ecrite-dans-data-collection.md) | La collecte de Sentry 3 écrite en entier dans `data_collection` | D71 (remplace un énoncé de 0027) | accepté |
 
 ## À écrire à leur phase
 

@@ -1,6 +1,6 @@
 """L'observabilité du back : la journalisation structurée de `api` et de `worker`, l'identifiant de
 corrélation de chaque requête et de chaque exécution de tâche, et la remontée de leurs erreurs à
-Sentry (ADR 0027).
+Sentry (ADR 0027), et ce qu'il en collecte (ADR 0034).
 
 Un seul point de configuration, `configure_logging`, appelé par les réglages Django
 (`config/settings.py`) : `api` les charge au démarrage de Django, `worker` par l'application
@@ -153,8 +153,8 @@ def init_sentry(dsn: "SecretStr", debug: bool, transport: "Transport | None" = N
     sentry-sdk 3 joint par défaut (`attach_stacktrace`).
 
     Ce que Sentry tire de la requête, de l'utilisateur, de la trace et de ses intégrations s'écrit
-    en entier dans `data_collection` (`DATA_COLLECTION`), chaque catégorie nommée : une catégorie
-    omise prendrait son défaut, qui l'ouvre (`_resolve`,
+    en entier dans `data_collection` (`DATA_COLLECTION`, ADR 0034), chaque catégorie nommée :
+    une catégorie omise prendrait son défaut, qui l'ouvre (`_resolve`,
     `sentry_sdk/data_collection.py`, 3.0.2). Toutes sont fermées, sauf le contexte de code source,
     5 lignes de part et d'autre de chaque ligne d'une trace (`frame_context_lines`). Ni identité
     ni adresse IP (`user_info`) : ni l'utilisateur connecté (`_set_user_info`,
