@@ -612,6 +612,15 @@ def test_les_metriques_de_cloudflared_restent_dans_son_conteneur() -> None:
     assert metrics.startswith("127.0.0.1:")
 
 
+def test_le_tunnel_joint_cloudflare_en_http2() -> None:
+    """En QUIC, le transport par défaut, les quatre connexions du Tunnel tombaient ensemble
+    plusieurs fois par heure (502 puis 1033, #321) : le transport est forcé en HTTP/2 sur TCP,
+    que `cloudflared` tient sans repli vers QUIC."""
+    environment = read_services(COMPOSE_PROD)["cloudflared"]["environment"]
+
+    assert environment.get("TUNNEL_TRANSPORT_PROTOCOL") == "http2"
+
+
 @pytest.mark.parametrize(("text", "expected"), EXPOSURE_FORMS.values(), ids=EXPOSURE_FORMS.keys())
 def test_la_garde_d_exposition_rend_son_verdict_sur_chaque_forme(text: str, expected: bool) -> None:
     """Chaque façon recensée de rendre un service joignable hors du réseau du projet."""

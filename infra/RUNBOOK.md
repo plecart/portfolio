@@ -460,7 +460,10 @@ redirections le 2026-11-16. Compte protégé par un TOTP, que la connexion Googl
   octobre 2027.
 - **Tunnel** — `portfolio`, géré depuis Cloudflare ; son jeton est `TUNNEL_TOKEN`. Routes, dans cet
   ordre : `pacome.dev` puis `api.pacome.dev`, vers `http://caddy:80`, qui route par nom d'hôte
-  (`infra/caddy/Caddyfile`).
+  (`infra/caddy/Caddyfile`). Transport forcé en HTTP/2, `TUNNEL_TRANSPORT_PROTOCOL` du service
+  `cloudflared` d'`infra/compose.yml` : en QUIC, le Tunnel décrochait plusieurs fois par heure
+  (#321). Après un déploiement, `docker compose logs cloudflared` dit `protocol=http2` à chacune
+  de ses connexions.
 - **DNS** — `pacome.dev` et `api` de type Tunnel vers `portfolio` ; `media` de type R2 vers
   `portfolio-medias` ; `www` CNAME vers `pacome.dev` ; tous Proxied. TXT `@` `v=spf1 -all` et TXT
   `_dmarc` `v=DMARC1;p=reject;sp=reject;adkim=s;aspf=s`, en DNS only : le domaine n'envoie aucun
