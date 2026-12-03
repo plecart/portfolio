@@ -45,7 +45,7 @@ RUN apt-get update \
 # lignes `FROM`, et une image citée seulement par `COPY --from` ne serait jamais mise à jour.
 # Version figée, comme toutes les épingles du dépôt : `latest` ferait dépendre la
 # reproductibilité de l'image de la date du build.
-FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
 
 
 FROM base AS build
