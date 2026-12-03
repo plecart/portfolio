@@ -136,8 +136,8 @@ function render() {
     if (pose) {
       const cs = pose.map(id => cards[id]);
       const lo = Math.min(...cs.map(c => c.x)), hi = Math.max(...cs.map(c => c.x + c.w));
-      box.under = { cx: (lo + hi) / 2, y: z.labelOver ? y + 4 : Math.max(...cs.map(c => c.y + c.h)) + 6 };
-      if (z.labelUnder) cur = Math.max(cur, box.under.y + L.laneLabel + L.rowGap);
+      box.labelAt = { cx: (lo + hi) / 2, y: z.labelOver ? y + 4 : Math.max(...cs.map(c => c.y + c.h)) + 6 };
+      if (z.labelUnder) cur = Math.max(cur, box.labelAt.y + L.laneLabel + L.rowGap);
     }
     const zones = z.zones || [];
     for (const e of zones) cur = band(e, cur, level + 1, box) + L.pad;
@@ -167,30 +167,29 @@ function render() {
     const lab = el('div', 'zone-label' + (b.z.icon ? '' : ' lane'));
     if (b.z.icon) lab.append(icone(b.z.icon));
     lab.append(b.z.label);
-    if (b.under) {
-      lab.classList.add('under');
-      lab.style.top = b.under.y + 'px';
-    } else {
-      lab.style.left = b.x + LX + 'px'; lab.style.top = b.y + (b.z.icon ? 10 : 6) + 'px';
-    }
     lab.style.background = fill;   // un trait qui passe dessous ne raye pas le nom
     stage.append(lab);
-    // Un titre en en-tête plus large que son groupe se réduit juste assez pour y tenir.
-    // Seul le texte se réduit : l'icône et les marges gardent leur taille.
-    const over = lab.offsetWidth - (b.w - 2 * LX);
-    if (!b.under && over > 0) {
-      const texte = document.createRange();
-      texte.selectNodeContents(lab.lastChild);
-      const tw = texte.getBoundingClientRect().width;
-      lab.style.fontSize = parseFloat(getComputedStyle(lab).fontSize) * (tw - over) / tw + 'px';
-    }
-    if (b.under) {
-      // Centré sous ses cartes, sans sortir de son groupe : deux noms voisins ne se touchent pas.
-      const w = lab.offsetWidth, x = Math.min(Math.max(b.under.cx - w / 2, b.x + LX), b.x + b.w - LX - w);
-      lab.style.left = x + 'px';
-      labels.push({ x, y: b.under.y, w, h: lab.offsetHeight });
+    if (b.labelAt) {
+      // Centré sous ou au-dessus de ses cartes, sans sortir de son groupe : deux noms voisins ne se
+      // touchent pas.
+      const w = lab.offsetWidth, x = Math.min(Math.max(b.labelAt.cx - w / 2, b.x + LX), b.x + b.w - LX - w);
+      lab.style.left = x + 'px'; lab.style.top = b.labelAt.y + 'px';
+      labels.push({ x, y: b.labelAt.y, w, h: lab.offsetHeight });
+    } else {
+      lab.style.left = b.x + LX + 'px'; lab.style.top = b.y + (b.z.icon ? 10 : 6) + 'px';
+      // Un titre en en-tête plus large que son groupe se réduit juste assez pour y tenir.
+      // Seul le texte se réduit : l'icône et les marges gardent leur taille.
+      const over = lab.offsetWidth - (b.w - 2 * LX);
+      if (over > 0) {
+        const texte = document.createRange();
+        texte.selectNodeContents(lab.lastChild);
+        const tw = texte.getBoundingClientRect().width;
+        lab.style.fontSize = parseFloat(getComputedStyle(lab).fontSize) * (tw - over) / tw + 'px';
+      }
     }
   }
+  // Du plus haut au plus bas : un trait qui descend sous un nom voit ensuite ceux d'en dessous.
+  labels.sort((p, q) => p.y - q.y);
 
   // 3. Les liens : des courbes douces, la pointe dans l'axe de leur fin. Entre deux rangées, un lien
   // part et arrive à côté du scotch ; « route » fait un détour à coins arrondis.
@@ -217,13 +216,12 @@ function render() {
     if (l.route) {
       let pts;
       if (l.route === 'under' || l.route === 'under-side') {
-        // Sous les cartes, et sous tout nom de groupe que le trait croiserait ; « under-side » arrive
+        // Sous les cartes, et sous tout nom posé que le trait croiserait ; « under-side » arrive
         // par le flanc gauche de la cible, ce qui laisse libre le dessous de celle-ci.
         const side = l.route === 'under-side', endX = side ? B.x - 24 : b.x;
         const lo = Math.min(a.x, endX), hi = Math.max(a.x, endX);
         let yy = Math.max(A.y + A.h, B.y + B.h) + 22;
-        // Du plus haut au plus bas : un nom que le trait descendu rencontre ensuite est vu à son tour.
-        for (const r of [...labels].sort((p, q) => p.y - q.y)) if (r.x < hi && r.x + r.w > lo && r.y < yy + 6 && r.y + r.h > yy - 6) yy = r.y + r.h + 10;
+        for (const r of labels) if (r.x < hi && r.x + r.w > lo && r.y < yy + 6 && r.y + r.h > yy - 6) yy = r.y + r.h + 10;
         pts = side
           ? [{ x: a.x, y: A.y + A.h + GAP }, { x: a.x, y: yy }, { x: endX, y: yy }, { x: endX, y: b.y }, { x: B.x - GAP, y: b.y }]
           : [{ x: a.x, y: A.y + A.h + GAP }, { x: a.x, y: yy }, { x: b.x, y: yy }, { x: b.x, y: B.y + B.h + GAP }];
