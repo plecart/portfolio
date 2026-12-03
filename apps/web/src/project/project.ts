@@ -97,9 +97,9 @@ export function hasModifier(event: {
 }
 
 /**
- * Une touche pressée sur une vidéo reste à ses commandes natives (#291) : ni la galerie ni sa
- * couche ne la prennent, comme le veut un widget natif qui a le focus (WAI-ARIA APG). Lue par le
- * nom d'élément, sans le DOM : la logique pure se teste sous Node.
+ * Une touche pressée sur une vidéo reste à ses commandes natives (#291) : la galerie ne la prend
+ * pas, comme le veut un widget natif qui a le focus (WAI-ARIA APG). Lue par le nom d'élément, sans
+ * le DOM : la logique pure se teste sous Node.
  *
  * @param target La cible de la touche (`KeyboardEvent.target`).
  */
@@ -215,9 +215,9 @@ function readyImages(gallery: readonly GalleryImage[]) {
 
 /**
  * Les images que la galerie de la fiche montre, dans l'ordre (spec §4.4) : les images prêtes, sauf
- * la couverture (§1.11) ; sans aucune, la couverture seule, si elle est prête. Le plein écran et le
- * compteur comptent les mêmes. La vue des aperçus de lien recopie la règle pour précharger la
- * première (`preload_link`, `apps/api/content/link_preview.py`).
+ * la couverture (§1.11) ; sans aucune, la couverture seule, si elle est prête. Le compteur compte
+ * les mêmes. La vue des aperçus de lien recopie la règle pour précharger la première
+ * (`preload_link`, `apps/api/content/link_preview.py`).
  *
  * @param gallery Les images du projet, prêtes ou non, la couverture en tête (`gallery[0]`).
  * @returns `images`, la légende, la vidéo et les sources (`imageSources`) de chacune ;

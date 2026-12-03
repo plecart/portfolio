@@ -32,7 +32,8 @@ function useImageIndex(count: number) {
  * vidéo à ses commandes (`isVideo`).
  *
  * @param listening L'écouteur est posé ; suspendu, la couche plein écran tient seule les flèches
- *   (issue #243, décision 6), ou la fiche, fermée, revient à sa carte avec l'image choisie.
+ *   (issue #243, décision 6), qui n'y changent pas d'image (#322), ou la fiche, fermée, revient à
+ *   sa carte avec l'image choisie.
  * @param onStep Reçoit le pas de la touche.
  */
 function useDirectionKeys(listening: boolean, onStep: (step: number) => void) {
@@ -62,19 +63,16 @@ function useDirectionKeys(listening: boolean, onStep: (step: number) => void) {
  * que la piste met hors du cadre sont retirées de l'arbre d'accessibilité.
  *
  * Son image s'ouvre en plein écran (issue #243) par « Agrandir l'image », ou d'un clic qui n'est pas
- * un balayage, dès qu'une image est prête : la couche, second dialogue imbriqué dans la fiche,
- * partage son rang et le lui laisse à la fermeture, où Radix rend le focus au bouton. Elle n'a pas
- * d'entrée d'historique : elle se ferme avec la fiche, au même rendu, et montre pendant son fondu de
- * sortie l'image choisie.
+ * un balayage : la couche, second dialogue imbriqué dans la fiche, montre l'image de son rang sans
+ * en changer (#322), et Radix rend le focus au bouton à sa fermeture. Elle n'a pas d'entrée
+ * d'historique : elle se ferme avec la fiche, au même rendu, et montre pendant son fondu de sortie
+ * l'image choisie.
  *
  * Une vidéo (#291) prend la place d'une image (`GalleryVideo`) : un clic sur elle est à ses
- * commandes, il n'ouvre pas la couche ; lancée, elle ne se balaie plus, et « Agrandir l'image »
- * passe en haut à gauche du cadre (`data-launched`), sa barre de commandes libre. La galerie et la
- * couche montent chacune sa `<video>` ; la galerie tient leur lecture (`useVideoPlaybacks`). Tant
- * que la fiche est ouverte, chaque chemin qui retire la vidéo montrée de la vue retient d'abord son
- * instant (`leave`) : ouvrir ou fermer la couche (`view`), changer d'élément dans l'une ou dans
- * l'autre (`step`) — flèches, ← et →, balayage. Quittée, elle est en pause, à son instant. La
- * fiche qui se ferme ne retient rien : elle ferme la couche au rendu même, sans relève.
+ * commandes, et « Agrandir l'image » n'existe pas sur elle — son plein écran est celui de ses
+ * commandes natives (#322) ; lancée, elle ne se balaie plus. La galerie tient les vidéos lancées
+ * (`useVideoPlaybacks`) : leur `<video>` reste montée d'un élément à l'autre, et une vidéo quittée
+ * est en pause, à son instant.
  *
  * Ouverte depuis sa carte, la photo de la carte s'y change en fondu en sa première image pendant le
  * vol ; sur le retour, elle garde l'image choisie, sur laquelle la photo réapparaît en fondu — sauf
@@ -88,62 +86,23 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
   const [viewing, setViewing] = useState(false)
   if (viewing && !open) setViewing(false)
   const { index, turn, navigable } = useImageIndex(images.length)
-  const { playbacks, shown, launch, leave } = useVideoPlaybacks()
+  const { playbacks, launch } = useVideoPlaybacks()
   const viewable = images.length > 0
-  // L'élément montré est une vidéo lancée : ses commandes natives tiennent le bas du cadre.
+  // L'élément montré est une image : la couche l'agrandit.
+  const expandable = viewable && !images[index].video
+  // L'élément montré est une vidéo lancée : elle ne se balaie plus.
   const launched = playbacks.has(index)
 
-  /** Change d'élément, dans la galerie ou dans la couche, l'instant de la vidéo montrée retenu. */
-  const step = (by: number) => {
-    leave(index, false)
-    turn(by)
-  }
-  useDirectionKeys(navigable && open && !viewing, step)
-  const swipe = useSwipe(step)
-
-  /** Ouvre ou ferme la couche, l'instant de la vidéo montrée retenu. */
-  const view = (next: boolean) => {
-    leave(index, next)
-    setViewing(next)
-  }
-  const openOnClick = useClickWithoutSwipe(() => viewable && !images[index].video && view(true))
-
-  /**
-   * La vidéo de l'élément à ce rang, dans la galerie ou dans la couche.
-   *
-   * @param place `live`, elle est montrée : elle reçoit `shown`, et joue ; `sizes`, la taille de son
-   *   aperçu ; `inert`, elle est hors du cadre.
-   */
-  const videoAt = (
-    position: number,
-    { live, sizes, inert }: { live: boolean; sizes: string; inert?: boolean },
-  ) => {
-    const { caption, video, ...sources } = images[position]
-    return (
-      video && (
-        <GalleryVideo
-          key={position}
-          caption={caption}
-          video={video}
-          sources={sources}
-          sizes={sizes}
-          playback={playbacks.get(position)}
-          live={live}
-          onLaunch={() => launch(position)}
-          inert={inert}
-          ref={live ? shown : undefined}
-        />
-      )
-    )
-  }
+  useDirectionKeys(navigable && open && !viewing, turn)
+  const swipe = useSwipe(turn)
+  const openOnClick = useClickWithoutSwipe(() => expandable && setViewing(true))
 
   return (
-    <Dialog open={viewing} onOpenChange={view}>
+    <Dialog open={viewing} onOpenChange={setViewing}>
       <div role="group" aria-label={strings.projectImages} className="project-gallery">
         <div
           className="project-gallery-frame"
           data-cover={coverOnly || undefined}
-          data-launched={launched || undefined}
           {...(navigable && !launched && swipe)}
         >
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- « Agrandir l'image » porte le geste au clavier */}
@@ -155,11 +114,16 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
           >
             {images.map(({ caption, video, ...sources }, position) =>
               video ? (
-                videoAt(position, {
-                  live: open && !viewing && position === index,
-                  sizes: GALLERY_SIZES,
-                  inert: position !== index,
-                })
+                <GalleryVideo
+                  key={position}
+                  caption={caption}
+                  video={video}
+                  sources={sources}
+                  launched={playbacks.has(position)}
+                  live={open && position === index}
+                  onLaunch={() => launch(position)}
+                  inert={position !== index}
+                />
               ) : (
                 <img
                   key={position}
@@ -174,8 +138,8 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
               ),
             )}
           </div>
-          {navigable && <GalleryArrows onStep={step} />}
-          {viewable && (
+          {navigable && <GalleryArrows onStep={turn} />}
+          {expandable && (
             <DialogTrigger aria-label={strings.expandImage} className="project-gallery-expand">
               <ExpandIcon />
             </DialogTrigger>
@@ -185,15 +149,7 @@ export function ProjectGallery({ gallery, open }: { gallery: Project['gallery'];
           <GalleryCaption caption={images[index]?.caption} index={index} count={images.length} />
         </div>
       </div>
-      {viewable && (
-        <ImageViewer
-          images={images}
-          index={index}
-          onStep={step}
-          onClose={() => view(false)}
-          player={videoAt(index, { live: viewing, sizes: '100vw' })}
-        />
-      )}
+      {viewable && <ImageViewer image={images[index]} onClose={() => setViewing(false)} />}
     </Dialog>
   )
 }

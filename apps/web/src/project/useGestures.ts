@@ -1,5 +1,4 @@
 import { type PointerEvent, useEffect, useEffectEvent, useRef } from 'react'
-import { swipeStep } from './project.ts'
 import type { Point } from './zoom.ts'
 
 /**
@@ -70,8 +69,6 @@ export type GestureHandlers = {
   onZoomEnd: () => void
   /** Un double toucher, à ce point. */
   onDoubleTap: (point: Point) => void
-  /** Un balayage franc d'un doigt ou d'un stylet, de ce pas (`swipeStep`). */
-  onSwipe: (step: number) => void
   /**
    * Un toucher sur le fond : l'élément lui-même, hors de ses enfants. Un toucher commencé moins de
    * `DOUBLE_TAP.delay` après l'apparition de l'élément n'en est pas un : c'est le second temps du
@@ -90,11 +87,9 @@ type Gesture = {
   time: number
   /** Il a commencé sur le fond. */
   onBackground: boolean
-  /** Un doigt ou un stylet, qui balaie ; une souris ne balaie pas (spec §1.10). */
-  swipes: boolean
   /** Sorti de `TAP_SLOP` : ce n'est plus un toucher. */
   moved: boolean
-  /** Un second pointeur l'a rejoint : il ne finit ni en toucher ni en balayage. */
+  /** Un second pointeur l'a rejoint : il ne finit pas en toucher. */
   pinched: boolean
   /** Le pincement en cours, tant que deux pointeurs au moins sont posés. */
   pinch: Pinch | null
@@ -102,18 +97,18 @@ type Gesture = {
 
 /**
  * Les gestes d'un élément, en événements de pointeur natifs (issue #243, décision 4) : glisser,
- * pincer, double toucher, balayer, toucher le fond — et la molette. Un appui sur un bouton de
- * l'élément lui reste ; tout autre appui capture son pointeur, et un geste sorti de l'élément y
- * finit. Seul un toucher, qui ne glisse pas, compte : un glisser commencé sur l'image et relâché sur
- * le fond n'est pas un toucher du fond, quand le `click` de son relâché partirait de leur ancêtre
- * commun. L'élément porte `touch-action: none` : le navigateur ne prend aucun geste du doigt.
+ * pincer, double toucher, toucher le fond — et la molette. Un appui sur un bouton de l'élément lui
+ * reste ; tout autre appui capture son pointeur, et un geste sorti de l'élément y finit. Seul un
+ * toucher, qui ne glisse pas, compte : un glisser commencé sur l'image et relâché sur le fond n'est
+ * pas un toucher du fond, quand le `click` de son relâché partirait de leur ancêtre commun.
+ * L'élément porte `touch-action: none` : le navigateur ne prend aucun geste du doigt.
  *
  * Un pincement suit ses deux premiers pointeurs, et chacun de ses pas part de son début : les pas
  * successifs des deux doigts, qui font osciller leur milieu, ne cumulent pas les bornes de la vue.
  *
  * Un double toucher, ce sont deux touchers de suite : tout autre geste entre eux — glisser,
- * balayage, pincement, molette, geste interrompu — le rompt, et ce qui change la vue ou l'image
- * hors des gestes le rompt par `forgetTap`.
+ * pincement, molette, geste interrompu — le rompt, et ce qui change la vue hors des gestes le rompt
+ * par `forgetTap`.
  *
  * @param element L'élément, `null` avant son montage : son apparition se date, et sa molette s'y
  *   écoute.
@@ -185,7 +180,7 @@ export function useGestures(element: HTMLElement | null, handlers: GestureHandle
 
   const listeners = {
     onPointerDown(event: PointerEvent<HTMLElement>) {
-      const { target, currentTarget, pointerId, button, pointerType, timeStamp } = event
+      const { target, currentTarget, pointerId, button, timeStamp } = event
       if (button !== 0 || (target as Element).closest('button')) return
       currentTarget.setPointerCapture(pointerId)
       const point = clientPoint(event)
@@ -196,7 +191,6 @@ export function useGestures(element: HTMLElement | null, handlers: GestureHandle
           start: point,
           time: timeStamp,
           onBackground: target === currentTarget,
-          swipes: pointerType !== 'mouse',
           moved: false,
           pinched: false,
           pinch: null,
@@ -231,10 +225,7 @@ export function useGestures(element: HTMLElement | null, handlers: GestureHandle
       gesture.current = null
       if (!current.moved && !current.pinched) return tap(event, current)
       forgetTap()
-      if (current.pinched) return handlers.onZoomEnd()
-      const { x, y } = clientPoint(event)
-      const step = current.swipes ? swipeStep(x - current.start.x, y - current.start.y) : 0
-      if (step !== 0) handlers.onSwipe(step)
+      if (current.pinched) handlers.onZoomEnd()
     },
 
     /** Un geste que le navigateur interrompt est oublié ; s'il pinçait, le zoom s'achève. */

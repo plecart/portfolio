@@ -158,9 +158,9 @@
     cursor: zoom-in;
   }
 
-  /* Une vidéo (#291), à la place d'une image dans la galerie comme dans la couche : son aperçu,
-     puis la vidéo, entiers, jamais recadrés (§1.11). Un clic est à elle, sans loupe : sur l'aperçu,
-     il la lance, et la main le dit, comme sur un bouton. */
+  /* Une vidéo (#291), à la place d'une image dans la galerie : son aperçu, puis la vidéo, entiers,
+     jamais recadrés (§1.11). Un clic est à elle, sans loupe : sur l'aperçu, il la lance, et la main
+     le dit, comme sur un bouton. */
   .project-gallery-video {
     position: relative;
     flex: none;
@@ -194,25 +194,16 @@
     color: var(--ink);
   }
 
-  /* Les flèches, centrées verticalement dans leur cadre : la galerie ou la zone d'image. */
+  /* Les flèches, centrées verticalement dans le cadre. */
   .project-gallery-arrow {
     inset-block: 0;
     margin-block: auto;
   }
 
-  /* « Agrandir l'image », au coin bas droit du cadre, à 8 px ; au coin haut gauche sur une vidéo
-     lancée (#291), à toutes les tailles : sa barre de commandes occupe le bas, « Fermer la fiche » le
-     coin haut droit sous 600 px. */
+  /* « Agrandir l'image », au coin bas droit du cadre, à 8 px ; une image seulement (#322). */
   .project-gallery-expand {
     right: var(--s-2);
     bottom: var(--s-2);
-
-    [data-launched] > & {
-      top: var(--s-2);
-      right: auto;
-      bottom: auto;
-      left: var(--s-2);
-    }
   }
 
   /* « Lire la vidéo », au centre de l'aperçu, plus grand que ses voisins : 56 px. */
@@ -272,7 +263,7 @@
   }
 
   /* La zone d'image : la fenêtre moins la barre. L'image s'y centre, à la taille que la couche lui
-     écrit ; ses flèches s'y posent. */
+     écrit. */
   .image-viewer-zone {
     position: relative;
     display: flex;
@@ -301,19 +292,14 @@
   }
 
   /* La barre, une rangée à elle sous la zone d'image (spec §4.4), à 8 px de chaque bord : la
-     légende prend la place qui reste, le compteur à droite. */
+     légende seule (#322). */
   .image-viewer-bar {
     display: flex;
     flex: none;
     align-items: center;
-    gap: var(--s-2);
     padding: var(--s-2);
     color: var(--ink-2);
     font-size: var(--fs-small);
-
-    > .project-gallery-caption {
-      flex: 1;
-    }
   }
 
   /* La colonne de lecture (§3.2), de la fiche et de son cadre. */
