@@ -24,8 +24,10 @@ répétée dans un même objet :
   sa parente, la grille au premier niveau ; `rows` (optionnel), liste de rangées, chacune une
   liste non vide de cartes ; `zones` (optionnel), liste d'entrées ; `rows` ou `zones` non vide,
   l'un au moins ; `labelUnder` ou `labelOver` (optionnels, exclusifs), liste non vide d'`id`,
-  sans doublon, de cartes des `rows` de la zone — pas de ses sous-zones : le rendu pose alors le
-  nom de la zone sur une ligne, centré sous ces cartes ou au-dessus, au lieu d'un en-tête ;
+  sans doublon, de cartes des `rows` de la zone — pas de ses sous-zones —, de sa dernière rangée
+  pour `labelUnder`, de sa première pour `labelOver`, qui ne va qu'à une zone sans `icon` : le
+  rendu pose alors le nom de la zone sur une ligne, centré sous ces cartes ou au-dessus, au lieu
+  d'un en-tête ;
 - carte : `id`, chaîne non vide, unique dans la description ; `name`, chaîne non vide ; `icon`,
   icône ; `column`, nombre multiple de 0,5, dans la grille `[0, columns - 1]` et dans le span
   effectif de sa zone ; `secret` (optionnel), chaîne non vide, qui demande un `secretManager` ;
@@ -86,8 +88,10 @@ ZONE = {
 }
 CARTE = {"id": True, "name": True, "icon": True, "column": True, "secret": False, "sticker": False}
 LIEN = {"from": True, "to": True, "route": False}
-# Les champs d'une zone qui posent son nom sous ses cartes, ou au-dessus — l'un ou l'autre.
-NOMS_POSES = ("labelUnder", "labelOver")
+# Les champs d'une zone qui posent son nom sous ses cartes, ou au-dessus — l'un ou l'autre —, et la
+# rangée dont ces cartes doivent être, pour que le nom ne se pose sur aucune autre.
+RANGEES_DES_NOMS = {"labelUnder": (-1, "la dernière"), "labelOver": (0, "la première")}
+NOMS_POSES = tuple(RANGEES_DES_NOMS)
 
 T = TypeVar("T")
 # Un intervalle de colonnes, bornes comprises : la grille, ou le span d'une zone.
@@ -415,17 +419,20 @@ class Passe:
         # Le span effectif : sans span, celui de la parente ; un span invalide, qui porte déjà
         # son erreur, ne borne rien.
         effectif = span if "span" in zone else parente
-        siennes: set[str] = set()
+        rangees: list[set[str]] = []
         for i, rangee in enumerate(self.lire(zone, chemin, "rows", LISTE) or []):
             sous = f"{chemin}.rows[{i}]"
-            for j, carte in enumerate(self.verifier(rangee, sous, LISTE_NON_VIDE) or []):
-                identifiant = self.carte(carte, f"{sous}[{j}]", effectif)
-                if identifiant is not None:
-                    siennes.add(identifiant)
+            cartes = self.verifier(rangee, sous, LISTE_NON_VIDE) or []
+            identifiants = (
+                self.carte(carte, f"{sous}[{j}]", effectif) for j, carte in enumerate(cartes)
+            )
+            rangees.append({identifiant for identifiant in identifiants if identifiant is not None})
         for cle in NOMS_POSES:
-            self.nom_pose(zone, chemin, cle, siennes)
+            self.nom_pose(zone, chemin, cle, rangees)
         if all(cle in zone for cle in NOMS_POSES):
             self.signaler(champ(chemin, "labelOver"), "labelOver exclusif de labelUnder")
+        elif "labelOver" in zone and "icon" in zone:
+            self.signaler(champ(chemin, "labelOver"), "labelOver dans une zone sans icon seulement")
         zones = self.lire(zone, chemin, "zones", LISTE) or []
         self.entrees(zones, champ(chemin, "zones"), effectif)
         if all(zone.get(cle, []) == [] for cle in ("rows", "zones")):
@@ -433,11 +440,14 @@ class Passe:
         return span
 
     def nom_pose(
-        self, zone: Mapping[str, object], chemin: str, cle: str, siennes: Collection[str]
+        self, zone: Mapping[str, object], chemin: str, cle: str, rangees: Sequence[set[str]]
     ) -> None:
         """Vérifie le champ `cle` de `NOMS_POSES`, s'il est présent : des `id`, sans doublon, de
-        cartes des rangées de la zone — `siennes` —, sous ou au-dessus desquelles le rendu pose
-        son nom."""
+        cartes de la rangée de `RANGEES_DES_NOMS` parmi `rangees`, les `id` lus de chaque rangée
+        de la zone — les cartes sous ou au-dessus desquelles le rendu pose son nom."""
+        siennes = set().union(*rangees)
+        rang, laquelle = RANGEES_DES_NOMS[cle]
+        admises = rangees[rang] if rangees else set()
         sous = champ(chemin, cle)
         cites: set[str] = set()
         for i, valeur in enumerate(self.lire(zone, chemin, cle, LISTE_NON_VIDE) or []):
@@ -450,6 +460,8 @@ class Passe:
                 self.refuser(
                     f"{sous}[{i}]", "attendu l'id d'une carte des rangées de la zone", identifiant
                 )
+            elif identifiant not in admises:
+                self.refuser(f"{sous}[{i}]", f"attendu une carte de {laquelle} rangée", identifiant)
             cites.add(identifiant)
 
     def span(
