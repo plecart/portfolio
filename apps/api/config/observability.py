@@ -152,8 +152,9 @@ def init_sentry(dsn: "SecretStr", debug: bool, transport: "Transport | None" = N
     Une erreur sans exception part sans la pile d'appels de l'endroit qui l'a émise, que
     sentry-sdk 3 joint par défaut (`attach_stacktrace`).
 
-    Ce qui part avec une erreur s'écrit en entier dans `data_collection` (`DATA_COLLECTION`),
-    chaque catégorie nommée : une catégorie omise prendrait son défaut, qui l'ouvre (`_resolve`,
+    Ce que Sentry tire de la requête, de l'utilisateur, de la trace et de ses intégrations s'écrit
+    en entier dans `data_collection` (`DATA_COLLECTION`), chaque catégorie nommée : une catégorie
+    omise prendrait son défaut, qui l'ouvre (`_resolve`,
     `sentry_sdk/data_collection.py`, 3.0.2). Toutes sont fermées, sauf le contexte de code source,
     5 lignes de part et d'autre de chaque ligne d'une trace (`frame_context_lines`). Ni identité
     ni adresse IP (`user_info`) : ni l'utilisateur connecté (`_set_user_info`,
@@ -171,7 +172,9 @@ def init_sentry(dsn: "SecretStr", debug: bool, transport: "Transport | None" = N
     dont la clé de session et l'identifiant de l'auteur (`database_query_data`,
     `record_sql_queries`, `sentry_sdk/tracing_utils.py`), ni arguments d'une tâche en échec
     (`queues`, `sentry_sdk/integrations/celery`). `graphql`, `gen_ai` et `mcp` sont fermés pour
-    qu'une intégration ajoutée n'ouvre rien.
+    qu'une intégration ajoutée n'ouvre rien. Hors de `data_collection` : ce que le code joindrait
+    lui-même à un événement (`extra`, `set_context`), dont sentry-sdk 3 ne masque plus les clés
+    sensibles (`EventScrubber`, absent de 3.0.2) — l'application n'en joint aucun.
 
     Un événement `structlog` ne part à Sentry que sous son message, en événement comme en fil
     d'Ariane (`structlog_message`). Chaque événement porte l'identifiant de corrélation en tag
