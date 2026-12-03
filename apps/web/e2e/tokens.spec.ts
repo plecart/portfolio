@@ -10,6 +10,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './api.ts'
 import { resolveAll } from './css.ts'
+import { arriveAt, closeButton } from './project.ts'
 
 type Mode = 'light' | 'dark'
 
@@ -230,18 +231,42 @@ for (const state of PALETTE_STATES) {
   })
 }
 
-/** La luminance relative de WCAG 2.x d'une couleur calculée, `rgb(…)` ou `color(srgb …)`. */
+/**
+ * Les canaux d'une couleur calculée, `rgb(…)` ou `color(srgb …)` : rouge, vert et bleu de 0 à 255,
+ * puis son alpha, 1 sans transparence.
+ */
+function channels(color: string): [number[], number] {
+  const values = color.match(/[\d.]+/g)!.map(Number)
+  const scale = color.startsWith('color(') ? 255 : 1
+  return [values.slice(0, 3).map((value) => value * scale), values[3] ?? 1]
+}
+
+/** La luminance relative de WCAG 2.x d'une couleur calculée. */
 function luminance(color: string): number {
-  const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
-  const srgb = color.startsWith('color(') ? channels : channels.map((channel) => channel / 255)
-  const [r, g, b] = srgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  const [rgb] = channels(color)
+  const [r, g, b] = rgb.map((channel) => {
+    const c = channel / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-/** Le rapport de contraste de WCAG 2.x entre deux couleurs calculées. */
+/** Le rapport de contraste de WCAG 2.x entre deux couleurs calculées, au centième, comme §6.2. */
 function contrast(one: string, other: string): number {
   const [light, dark] = [luminance(one), luminance(other)].sort((a, b) => b - a)
-  return (light + 0.05) / (dark + 0.05)
+  return Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100
+}
+
+/**
+ * Une couleur calculée, translucide, posée sur un gris opaque : leur composite, arrondi à 8 bits par
+ * canal comme §6.2 — sans l'arrondi, 4,55 au lieu de 4,54, 3,01 au lieu de 3,00.
+ *
+ * @param backdrop Le gris du fond, de 0 (noir) à 255 (blanc).
+ */
+function composite(color: string, backdrop: number): string {
+  const [rgb, alpha] = channels(color)
+  const mixed = rgb.map((channel) => Math.round(alpha * channel + (1 - alpha) * backdrop))
+  return `rgb(${mixed.join(', ')})`
 }
 
 /**
@@ -257,6 +282,16 @@ const GRAPHIC_CONTRASTS = [
   ['point « en cours » sur son ruban', '--ongoing', '--tape', [3.58, 3.99]],
 ] as const
 
+/**
+ * Les pastilles posées sur la photo de la fiche (§2.1, §6.2 ; #322) : leur icône sur leur fond réel,
+ * leur teinte composée sur une image noire puis sur une image blanche (`composite`), avec le rapport
+ * que §6.2 écrit, clair puis sombre. À 56 %, l'image blanche en sombre tomberait à 2,92.
+ */
+const PASTILLE_CONTRASTS = [
+  ['sur une image noire', 0, [4.54, 14.51]],
+  ['sur une image blanche', 255, [14.53, 3.0]],
+] as const
+
 /** Le seuil de WCAG 1.4.11 pour un objet graphique. */
 const GRAPHIC_MINIMUM = 3
 
@@ -270,10 +305,30 @@ for (const [index, mode] of (['light', 'dark'] as const).entries()) {
         ['color', `var(${color})`],
         ['color', `var(${background})`],
       ])
-      ratios.push([object, Math.round(contrast(front, back) * 100) / 100])
+      ratios.push([object, contrast(front, back)])
     }
 
     expect(ratios).toEqual(GRAPHIC_CONTRASTS.map(([object, , , spec]) => [object, spec[index]]))
+    expect(ratios.filter(([, ratio]) => ratio < GRAPHIC_MINIMUM)).toEqual([])
+  })
+
+  test(`l'icône des pastilles de la fiche tient 3:1 sur une image noire et sur une image blanche — ${mode}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: mode })
+    await arriveAt(page)
+    // La pastille réelle : sa teinte et son icône calculées, celles de toute la famille.
+    const [tint, icon] = await closeButton(page).evaluate((button) => {
+      const { backgroundColor, color } = getComputedStyle(button)
+      return [backgroundColor, color]
+    })
+
+    const ratios = PASTILLE_CONTRASTS.map(([image, backdrop]): [string, number] => [
+      image,
+      contrast(icon, composite(tint, backdrop)),
+    ])
+
+    expect(ratios).toEqual(PASTILLE_CONTRASTS.map(([image, , spec]) => [image, spec[index]]))
     expect(ratios.filter(([, ratio]) => ratio < GRAPHIC_MINIMUM)).toEqual([])
   })
 }

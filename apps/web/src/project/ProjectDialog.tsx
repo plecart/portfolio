@@ -3,17 +3,18 @@ import { useState } from 'react'
 import type { Project } from '../api/projects.ts'
 import { CloseIcon } from '../chrome/icons.tsx'
 import { strings } from '../strings.ts'
-import { PAPER_BUTTON, projectPath } from './project.ts'
+import { projectPath } from './project.ts'
 import { ProjectContent } from './ProjectContent.tsx'
 import { ProjectGallery } from './ProjectGallery.tsx'
 import { useChoreography } from './useChoreography.ts'
 
 /**
- * Le bouton de fermeture (spec §3.2) : 36 px, rond, papier, à 8 px du coin du panneau. Sur téléphone
- * il reste visible pendant que le panneau défile ; au-dessus de ce qui défile sous lui, y compris
- * des post-its et des rubans, que leur rotation fait peindre après lui.
+ * Le bouton de fermeture (spec §3.2) : une pastille posée sur la photo (`project.css`, #322), à 8 px
+ * du coin du panneau. Sur téléphone il reste visible pendant que le panneau défile ; au-dessus de ce
+ * qui défile sous lui, y compris des post-its et des rubans, que leur rotation fait peindre après
+ * lui.
  */
-const CLOSE_CLASSES = `project-close fixed top-(--s-2) right-(--s-2) z-10 sm:absolute ${PAPER_BUTTON}`
+const CLOSE_CLASSES = 'project-close fixed top-(--s-2) right-(--s-2) z-10 sm:absolute'
 
 /**
  * Rend le focus à la carte d'un projet, que son `href` désigne (spec §3.2). Une carte encore dans la

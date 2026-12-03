@@ -56,9 +56,8 @@ export const GALLERY_SIZES = [
 ].join(', ')
 
 /**
- * Le disque d'un bouton icône sur papier (spec §3.2) : 36 px, rond, `--paper`, icône `--ink-2`,
- * `--ink` au survol. Les fermetures de la fiche et de sa couche plein écran le portent ; chacune se
- * place à part.
+ * Le disque d'un bouton icône sur papier (spec §4.4) : 36 px, rond, `--paper`, icône `--ink-2`,
+ * `--ink` au survol. « Fermer l'image » de la couche plein écran le porte, et se place à part.
  */
 export const PAPER_BUTTON =
   'flex size-9 items-center justify-center rounded-full bg-(--paper) text-(--ink-2) transition-colors hover:text-(--ink)'
