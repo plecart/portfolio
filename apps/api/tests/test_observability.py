@@ -22,7 +22,7 @@ import pytest
 import sentry_sdk
 import structlog
 from celery import shared_task
-from config.observability import CORRELATION_ID, init_sentry
+from config.observability import CORRELATION_ID, DATA_COLLECTION, init_sentry
 from content.tasks import process_image
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -355,9 +355,12 @@ def test_chaque_categorie_de_la_collecte_prend_sa_valeur(category: str, expected
 
 @pytest.mark.usefixtures("transport")
 def test_la_table_couvre_chaque_categorie_de_la_collecte() -> None:
-    """Les catégories résolues sont exactement celles de la table : une catégorie qu'une version du
-    SDK ajoute rougit ici, au lieu de partir à son défaut sans qu'aucun test la lise."""
+    """Les catégories résolues et celles qu'`init_sentry` écrit sont exactement celles de la table :
+    une catégorie qu'une version du SDK ajoute rougit ici, au lieu de partir à son défaut sans
+    qu'aucun test la lise, et une catégorie retirée de `DATA_COLLECTION` aussi, même quand son
+    défaut vaut la valeur voulue (`frame_context_lines`)."""
     assert set(sentry_sdk.get_client().options["data_collection"]) == set(COLLECTION)
+    assert set(DATA_COLLECTION) == set(COLLECTION)
 
 
 @pytest.mark.django_db
