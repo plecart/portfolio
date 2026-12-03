@@ -65,14 +65,14 @@
             {
               "label": "Répondre aux visites",
               "color": "lane",
-              "labelUnder": ["caddy"],
+              "labelOver": ["caddy"],
               "rows": [
                 [
                   {
                     "id": "cfd",
                     "name": "Connecteur Cloudflare",
                     "icon": "cloudflare",
-                    "column": 0,
+                    "column": 0.5,
                     "secret": "le jeton du Tunnel"
                   },
                   {"id": "caddy", "name": "Caddy", "icon": "caddy", "column": 1.5},
@@ -80,7 +80,7 @@
                     "id": "api",
                     "name": "Django",
                     "icon": "django",
-                    "column": 3,
+                    "column": 2.5,
                     "secret": "le jeton R2 des images",
                     "sticker": {"name": "Sentry", "icon": "sentry"}
                   }
@@ -145,7 +145,7 @@
     {"from": "worker", "to": "pg", "route": "under-side"},
     {"from": "api", "to": "pg"},
     {"from": "backup", "to": "pg"},
-    {"from": "backup", "to": "r2b", "route": "right"},
+    {"from": "backup", "to": "r2b"},
     {"from": "backup", "to": "hc", "route": "right"},
     {"from": "api", "to": "r2m"}
   ]

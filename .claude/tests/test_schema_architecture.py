@@ -169,6 +169,7 @@ FORMES: dict[str, dict[str, Cas]] = {
         "zone-rows-chaine": Cas("zones[0][1].rows", "x", '"x"'),
         "zone-zones-chaine": Cas("zones[1].zones", "x", '"x"'),
         "zone-labelunder-chaine": Cas("zones[0][0].labelUnder", "b", '"b"'),
+        "zone-labelover-chaine": Cas("zones[1].zones[0].labelOver", "d", '"d"'),
         "carte-id-nombre": Cas(f"{CARTE_D}.id", 7, "7"),
         "carte-name-nombre": Cas(f"{CARTE_D}.name", 7, "7"),
         "carte-icon-nombre": Cas(f"{CARTE_D}.icon", 7, "7"),
@@ -204,6 +205,7 @@ FORMES: dict[str, dict[str, Cas]] = {
         "cote-a-cote-vide": Cas("zones[0]", [], "[]"),
         "rangee-vide": Cas("zones[0][1].rows[0]", [], "[]"),
         "labelunder-vide": Cas("zones[0][0].labelUnder", [], "[]"),
+        "labelover-vide": Cas("zones[1].zones[0].labelOver", [], "[]"),
         "columns-zero": Cas("columns", 0, "0"),
     },
     "clé inconnue": {
@@ -283,8 +285,9 @@ FORMES: dict[str, dict[str, Cas]] = {
             "links[1]",
         ),
     },
-    # Les cartes sous lesquelles se pose le nom d'une zone : celles de ses propres rangées.
-    "nom sous des cartes": {
+    # Les cartes sous ou au-dessus desquelles se pose le nom d'une zone : celles de ses propres
+    # rangées. `labelOver` se pose sur la zone de `d`, que `BASE` laisse sans nom posé.
+    "nom posé sur des cartes": {
         "labelunder-nombre": Cas(
             "zones[0][0].labelUnder", ["b", 7], "7", "zones[0][0].labelUnder[1]"
         ),
@@ -300,6 +303,26 @@ FORMES: dict[str, dict[str, Cas]] = {
         "labelunder-en-double": Cas(
             "zones[0][0].labelUnder", ["b", "a", "b"], '"b"', "zones[0][0].labelUnder[2]"
         ),
+        "labelover-nombre": Cas(
+            "zones[1].zones[0].labelOver", ["d", 7], "7", "zones[1].zones[0].labelOver[1]"
+        ),
+        "labelover-carte-inconnue": Cas(
+            "zones[1].zones[0].labelOver",
+            ["fantome"],
+            '"fantome"',
+            "zones[1].zones[0].labelOver[0]",
+        ),
+        "labelover-carte-d-une-zone-voisine": Cas(
+            "zones[1].zones[0].labelOver", ["a"], '"a"', "zones[1].zones[0].labelOver[0]"
+        ),
+        "labelover-carte-d-une-sous-zone": Cas(
+            "zones[1].labelOver", ["d"], '"d"', "zones[1].labelOver[0]"
+        ),
+        "labelover-en-double": Cas(
+            "zones[1].zones[0].labelOver", ["d", "d"], '"d"', "zones[1].zones[0].labelOver[1]"
+        ),
+        # Le nom se pose dessous ou dessus, jamais les deux.
+        "labelover-avec-labelunder": Cas("zones[0][0].labelOver", ["a"], None),
     },
     "secret sans gestionnaire": {
         "secret-sans-secretmanager": Cas("secretManager", RETIREE, None, f"{CARTE_D}.secret"),
@@ -314,16 +337,17 @@ def test_une_forme_d_erreur_rend_une_erreur_au_chemin_du_champ_fautif(cas: Cas) 
     `sticker` ajouté le 2026-11-07, PR #241).
 
     Population : la forme verrouillée de la description — 6 objets (racine, `secretManager`,
-    zone, carte, `sticker`, lien), 25 champs dont 15 requis, 2 contenants positionnels (entrée,
-    rangée) — et les contraintes qui lient ses champs. **104 formes**, une par cas de `FORMES`
-    (`labelUnder` ajouté le 2026-12-03, 7 formes) :
+    zone, carte, `sticker`, lien), 26 champs dont 15 requis, 2 contenants positionnels (entrée,
+    rangée) — et les contraintes qui lient ses champs. **112 formes**, une par cas de `FORMES`
+    (`labelUnder` et `labelOver` ajoutés le 2026-12-03, 15 formes) :
 
     - champ requis manquant : 15, un par champ requis ;
-    - champ d'un autre type : 35 — un par champ (25), le booléen là où un entier est attendu
+    - champ d'un autre type : 36 — un par champ (26), le booléen là où un entier est attendu
       (`columns`, `column`, borne de `span`), le `span` d'un seul entier, et chaque contenant
       qui n'est pas de son type (racine, entrée, zone côte à côte, rangée, carte, lien) ;
-    - valeur vide ou hors des bornes de son type : 14 — chaque chaîne non vide (9), chaque liste
-      non vide (racine `zones`, zones côte à côte, rangée, `labelUnder`), `columns` à 0 ;
+    - valeur vide ou hors des bornes de son type : 15 — chaque chaîne non vide (9), chaque liste
+      non vide (racine `zones`, zones côte à côte, rangée, `labelUnder`, `labelOver`), `columns`
+      à 0 ;
     - clé inconnue : 6, une par objet ;
     - clé en double dans un objet : 1, la même lecture pour les 6 objets ;
     - icône absente du dossier : 4 (carte, zone, `secretManager`, `sticker`) ;
@@ -337,8 +361,9 @@ def test_une_forme_d_erreur_rend_une_erreur_au_chemin_du_champ_fautif(cas: Cas) 
     - zone sans `rows` ni `zones` non vides : 3 ;
     - `id` en double, lien vers ou depuis une carte inconnue, lien d'une carte vers elle-même,
       lien qui répète le `from` et le `to` d'un lien précédent : 5 ;
-    - `labelUnder` : un élément qui n'est pas une chaîne, l'id d'aucune carte, d'une carte d'une
-      zone voisine ou d'une sous-zone — pas des rangées de la zone —, ou déjà cité : 5 ;
+    - nom posé, `labelUnder` puis `labelOver` : un élément qui n'est pas une chaîne, l'id d'aucune
+      carte, d'une carte d'une zone voisine ou d'une sous-zone — pas des rangées de la zone —, ou
+      déjà cité, 5 chacun ; les deux champs dans une même zone, 1 : 11 ;
     - `secret` sans `secretManager` : 1.
 
     Chaque cas rend **une** erreur, au chemin exact, dont le message nomme la valeur fautive.
@@ -355,8 +380,8 @@ def test_les_cas_d_erreur_comptent_les_formes_de_leur_docstring() -> None:
     groupe à l'autre en ôterait un de `CAS`."""
     assert {groupe: len(cas) for groupe, cas in FORMES.items()} == {
         "champ requis manquant": 15,
-        "champ d'un autre type": 35,
-        "valeur vide ou hors des bornes de son type": 14,
+        "champ d'un autre type": 36,
+        "valeur vide ou hors des bornes de son type": 15,
         "clé inconnue": 6,
         "clé en double": 1,
         "icône absente du dossier": 4,
@@ -366,14 +391,14 @@ def test_les_cas_d_erreur_comptent_les_formes_de_leur_docstring() -> None:
         "zones côte à côte": 2,
         "zone sans contenu": 3,
         "références": 5,
-        "nom sous des cartes": 5,
+        "nom posé sur des cartes": 11,
         "secret sans gestionnaire": 1,
     }
-    assert len(CAS) == 104
+    assert len(CAS) == 112
 
 
 def test_les_tables_de_la_forme_comptent_les_champs_de_la_docstring() -> None:
-    """« 25 champs dont 15 requis » (docstring du test paramétré), recompté sur la table de
+    """« 26 champs dont 15 requis » (docstring du test paramétré), recompté sur la table de
     chacun des 6 objets du script — `MARQUE` pour `secretManager` et pour `sticker` —, et un cas
     « champ requis manquant » par champ requis : un champ requis ajouté sans son cas rougit ici."""
     tables = (
@@ -385,7 +410,7 @@ def test_les_tables_de_la_forme_comptent_les_champs_de_la_docstring() -> None:
         description.LIEN,
     )
 
-    assert sum(map(len, tables)) == 25
+    assert sum(map(len, tables)) == 26
     assert sum(sum(table.values()) for table in tables) == 15
     assert len(FORMES["champ requis manquant"]) == 15
 
@@ -485,6 +510,18 @@ VALIDES: dict[str, dict[str, Any]] = {
             }
         ],
         "links": [{"from": "a", "to": "c", "route": "under-side"}],
+    },
+    "nom-au-dessus-des-cartes": {
+        "intro": "Un nom de groupe au-dessus de ses cartes.",
+        "columns": 2,
+        "zones": [
+            {
+                "label": "Serveur",
+                "color": "grey",
+                "labelOver": ["b"],
+                "rows": [[carte("a", 0), carte("b", 1)]],
+            }
+        ],
     },
     # Sous un span : une zone sans span prend celui de sa parente, une autre a le sien, dedans.
     "sections-imbriquees-sous-un-span": {

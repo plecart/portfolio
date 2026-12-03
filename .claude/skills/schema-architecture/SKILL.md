@@ -114,8 +114,10 @@ grandes une fois l'image affichée à 660 px dans la galerie, dessin sur 97 % du
 - **Aucun texte sur les flèches**, et **jamais de valeur de secret** : le champ `secret` d'une
   carte dit *quel* secret le gestionnaire garde, jamais sa valeur.
 - **Les rangées centrées** : une carte se pose à une demi-colonne pour centrer sa rangée.
-- **Les noms de section en haut à gauche** de leur section ; un groupe dont l'en-tête gaspillerait
-  une bande pose son nom sur une ligne, centré sous des cartes de ses rangées (`labelUnder`).
+- **Les noms de section en haut à gauche** de leur section, la police réduite juste assez quand
+  le nom est plus large qu'elle ; un groupe dont l'en-tête gaspillerait une bande pose son nom
+  sur une ligne, centré sous des cartes de ses rangées (`labelUnder`) ou au-dessus
+  (`labelOver`).
 - **Des flèches courbes qui évitent les scotchs**, et qu'aucun nom ne coupe : le rendu les trace
   ainsi ; `route` (`left`, `right`, `under`, `under-side`) fait faire un détour à un lien qui
   traverserait une carte, et `under-side` arrive par le flanc de sa cible pour laisser libre son
