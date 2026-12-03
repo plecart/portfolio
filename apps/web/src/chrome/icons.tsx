@@ -59,8 +59,7 @@ export function CloseIcon() {
 }
 
 /**
- * Une icône de la galerie et de sa couche plein écran : 18 px, comme ses flèches (spec §4.4), trait
- * de 1,8 comme au prototype.
+ * Une icône de la galerie : 18 px, comme ses flèches (spec §4.4), trait de 1,8 comme au prototype.
  */
 function GalleryIcon({ path }: { path: string }) {
   return (
