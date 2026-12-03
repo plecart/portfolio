@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { Project } from '../api/projects.ts'
 import { CloseIcon } from '../chrome/icons.tsx'
 import { strings } from '../strings.ts'
-import { projectPath } from './project.ts'
+import { CLOSE_CORNER, projectPath } from './project.ts'
 import { ProjectContent } from './ProjectContent.tsx'
 import { ProjectGallery } from './ProjectGallery.tsx'
 import { useChoreography } from './useChoreography.ts'
@@ -15,8 +15,7 @@ import { useChoreography } from './useChoreography.ts'
  * l'image » ; au-dessus de ce qui défile sous lui, y compris des post-its et des rubans, que leur
  * rotation fait peindre après lui.
  */
-const CLOSE_CLASSES =
-  'project-close fixed top-(--s-4) right-(--s-4) z-10 sm:absolute sm:top-(--s-2) sm:right-(--s-2)'
+const CLOSE_CLASSES = `project-close fixed sm:absolute ${CLOSE_CORNER}`
 
 /**
  * Rend le focus à la carte d'un projet, que son `href` désigne (spec §3.2). Une carte encore dans la
