@@ -23,9 +23,9 @@ répétée dans un même objet :
   de zones côte à côte ne se chevauchent pas ; sans `span`, une zone prend le span effectif de
   sa parente, la grille au premier niveau ; `rows` (optionnel), liste de rangées, chacune une
   liste non vide de cartes ; `zones` (optionnel), liste d'entrées ; `rows` ou `zones` non vide,
-  l'un au moins ; `labelUnder` (optionnel), liste non vide d'`id`, sans doublon, de cartes des
-  `rows` de la zone — pas de ses sous-zones : le rendu pose alors le nom de la zone sur une ligne,
-  centré sous ces cartes, au lieu d'un en-tête ;
+  l'un au moins ; `labelUnder` ou `labelOver` (optionnels, exclusifs), liste non vide d'`id`,
+  sans doublon, de cartes des `rows` de la zone — pas de ses sous-zones : le rendu pose alors le
+  nom de la zone sur une ligne, centré sous ces cartes ou au-dessus, au lieu d'un en-tête ;
 - carte : `id`, chaîne non vide, unique dans la description ; `name`, chaîne non vide ; `icon`,
   icône ; `column`, nombre multiple de 0,5, dans la grille `[0, columns - 1]` et dans le span
   effectif de sa zone ; `secret` (optionnel), chaîne non vide, qui demande un `secretManager` ;
@@ -82,9 +82,12 @@ ZONE = {
     "rows": False,
     "zones": False,
     "labelUnder": False,
+    "labelOver": False,
 }
 CARTE = {"id": True, "name": True, "icon": True, "column": True, "secret": False, "sticker": False}
 LIEN = {"from": True, "to": True, "route": False}
+# Les champs d'une zone qui posent son nom sous ses cartes, ou au-dessus — l'un ou l'autre.
+NOMS_POSES = ("labelUnder", "labelOver")
 
 T = TypeVar("T")
 # Un intervalle de colonnes, bornes comprises : la grille, ou le span d'une zone.
@@ -419,27 +422,33 @@ class Passe:
                 identifiant = self.carte(carte, f"{sous}[{j}]", effectif)
                 if identifiant is not None:
                     siennes.add(identifiant)
-        self.nom_sous(zone, chemin, siennes)
+        for cle in NOMS_POSES:
+            self.nom_pose(zone, chemin, cle, siennes)
+        if all(cle in zone for cle in NOMS_POSES):
+            self.signaler(champ(chemin, "labelOver"), "labelOver exclusif de labelUnder")
         zones = self.lire(zone, chemin, "zones", LISTE) or []
         self.entrees(zones, champ(chemin, "zones"), effectif)
         if all(zone.get(cle, []) == [] for cle in ("rows", "zones")):
             self.signaler(chemin, "zone sans rows ni zones non vides")
         return span
 
-    def nom_sous(self, zone: Mapping[str, object], chemin: str, siennes: Collection[str]) -> None:
-        """Vérifie le champ `labelUnder`, s'il est présent : des `id`, sans doublon, de cartes
-        des rangées de la zone — `siennes` —, sous lesquelles le rendu pose son nom."""
-        cle = champ(chemin, "labelUnder")
+    def nom_pose(
+        self, zone: Mapping[str, object], chemin: str, cle: str, siennes: Collection[str]
+    ) -> None:
+        """Vérifie le champ `cle` de `NOMS_POSES`, s'il est présent : des `id`, sans doublon, de
+        cartes des rangées de la zone — `siennes` —, sous ou au-dessus desquelles le rendu pose
+        son nom."""
+        sous = champ(chemin, cle)
         cites: set[str] = set()
-        for i, valeur in enumerate(self.lire(zone, chemin, "labelUnder", LISTE_NON_VIDE) or []):
-            identifiant = self.verifier(valeur, f"{cle}[{i}]", TEXTE)
+        for i, valeur in enumerate(self.lire(zone, chemin, cle, LISTE_NON_VIDE) or []):
+            identifiant = self.verifier(valeur, f"{sous}[{i}]", TEXTE)
             if identifiant is None:
                 continue
             if identifiant in cites:
-                self.refuser(f"{cle}[{i}]", "id déjà cité", identifiant)
+                self.refuser(f"{sous}[{i}]", "id déjà cité", identifiant)
             elif identifiant not in siennes:
                 self.refuser(
-                    f"{cle}[{i}]", "attendu l'id d'une carte des rangées de la zone", identifiant
+                    f"{sous}[{i}]", "attendu l'id d'une carte des rangées de la zone", identifiant
                 )
             cites.add(identifiant)
 

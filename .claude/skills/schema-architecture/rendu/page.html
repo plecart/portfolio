@@ -118,8 +118,9 @@ function render() {
     const left = c0 === parent.span[0] ? parent.x + L.inset : x0 + c0 * L.cw + L.split;
     const right = c1 === parent.span[1] ? parent.x + parent.w - L.inset : x0 + (c1 + 1) * L.cw - L.split;
     const box = { z, level, span: [c0, c1], x: left, y, w: right - left };
-    // Un groupe dont le nom se pose sous des cartes (`labelUnder`) n'a pas d'en-tête.
-    let cur = y + (z.labelUnder ? L.pad : z.icon ? L.head : L.laneHead);
+    // Un groupe dont le nom se pose sous des cartes (`labelUnder`) ou au-dessus (`labelOver`) n'a pas
+    // d'en-tête : ses cartes commencent au retrait, ou juste sous la ligne de son nom.
+    let cur = y + (z.labelOver ? L.laneLabel + 6 : z.labelUnder ? L.pad : z.icon ? L.head : L.laneHead);
     for (const row of z.rows || []) {
       const h = Math.max(...row.map(c => nodes[c.id].offsetHeight));
       for (const c of row) {
@@ -129,12 +130,14 @@ function render() {
       }
       cur += h + L.rowGap;
     }
-    // Son nom : une ligne, centrée sous ces cartes ; le groupe s'allonge s'il le faut pour le contenir.
-    if (z.labelUnder) {
-      const cs = z.labelUnder.map(id => cards[id]);
+    // Son nom : une ligne, centrée sous ou au-dessus de ces cartes ; posé dessous, le groupe s'allonge
+    // s'il le faut pour le contenir.
+    const pose = z.labelUnder || z.labelOver;
+    if (pose) {
+      const cs = pose.map(id => cards[id]);
       const lo = Math.min(...cs.map(c => c.x)), hi = Math.max(...cs.map(c => c.x + c.w));
-      box.under = { cx: (lo + hi) / 2, y: Math.max(...cs.map(c => c.y + c.h)) + 6 };
-      cur = Math.max(cur, box.under.y + L.laneLabel + L.rowGap);
+      box.under = { cx: (lo + hi) / 2, y: z.labelOver ? y + 4 : Math.max(...cs.map(c => c.y + c.h)) + 6 };
+      if (z.labelUnder) cur = Math.max(cur, box.under.y + L.laneLabel + L.rowGap);
     }
     const zones = z.zones || [];
     for (const e of zones) cur = band(e, cur, level + 1, box) + L.pad;
@@ -172,6 +175,9 @@ function render() {
     }
     lab.style.background = fill;   // un trait qui passe dessous ne raye pas le nom
     stage.append(lab);
+    // Un titre en en-tête plus large que son groupe se réduit juste assez pour y tenir.
+    const room = b.w - 24;
+    if (!b.under && lab.offsetWidth > room) lab.style.fontSize = parseFloat(getComputedStyle(lab).fontSize) * room / lab.offsetWidth + 'px';
     if (b.under) {
       // Centré sous ses cartes, sans sortir de son groupe : deux noms voisins ne se touchent pas.
       const w = lab.offsetWidth, x = Math.min(Math.max(b.under.cx - w / 2, b.x + 12), b.x + b.w - 12 - w);
