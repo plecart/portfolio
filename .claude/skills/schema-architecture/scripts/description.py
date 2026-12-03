@@ -25,9 +25,9 @@ répétée dans un même objet :
   liste non vide de cartes ; `zones` (optionnel), liste d'entrées ; `rows` ou `zones` non vide,
   l'un au moins ; `labelUnder` ou `labelOver` (optionnels, exclusifs), liste non vide d'`id`,
   sans doublon, de cartes des `rows` de la zone — pas de ses sous-zones —, de sa dernière rangée
-  pour `labelUnder`, de sa première pour `labelOver`, qui ne va qu'à une zone sans `icon` : le
-  rendu pose alors le nom de la zone sur une ligne, centré sous ces cartes ou au-dessus, au lieu
-  d'un en-tête ;
+  pour `labelUnder`, de sa première pour `labelOver` ; `labelOver` ne va qu'à une zone sans
+  `icon`. Le rendu pose alors le nom de la zone sur une ligne, centré sous ces cartes ou
+  au-dessus, au lieu d'un en-tête ;
 - carte : `id`, chaîne non vide, unique dans la description ; `name`, chaîne non vide ; `icon`,
   icône ; `column`, nombre multiple de 0,5, dans la grille `[0, columns - 1]` et dans le span
   effectif de sa zone ; `secret` (optionnel), chaîne non vide, qui demande un `secretManager` ;
@@ -419,25 +419,39 @@ class Passe:
         # Le span effectif : sans span, celui de la parente ; un span invalide, qui porte déjà
         # son erreur, ne borne rien.
         effectif = span if "span" in zone else parente
+        self.noms_poses(zone, chemin, self.rangees(zone, chemin, effectif))
+        zones = self.lire(zone, chemin, "zones", LISTE) or []
+        self.entrees(zones, champ(chemin, "zones"), effectif)
+        if all(zone.get(cle, []) == [] for cle in ("rows", "zones")):
+            self.signaler(chemin, "zone sans rows ni zones non vides")
+        return span
+
+    def rangees(
+        self, zone: Mapping[str, object], chemin: str, span: Bornes | None
+    ) -> list[set[str]]:
+        """Lit les rangées de cartes d'une zone de span effectif `span` ; rend les `id` lus de
+        chacune, dans leur ordre."""
         rangees: list[set[str]] = []
         for i, rangee in enumerate(self.lire(zone, chemin, "rows", LISTE) or []):
             sous = f"{chemin}.rows[{i}]"
             cartes = self.verifier(rangee, sous, LISTE_NON_VIDE) or []
             identifiants = (
-                self.carte(carte, f"{sous}[{j}]", effectif) for j, carte in enumerate(cartes)
+                self.carte(carte, f"{sous}[{j}]", span) for j, carte in enumerate(cartes)
             )
             rangees.append({identifiant for identifiant in identifiants if identifiant is not None})
+        return rangees
+
+    def noms_poses(
+        self, zone: Mapping[str, object], chemin: str, rangees: Sequence[set[str]]
+    ) -> None:
+        """Vérifie les champs de `NOMS_POSES` d'une zone : chacun pour ses `id` (`nom_pose`),
+        puis l'un ou l'autre, et `labelOver` dans une zone sans `icon` seulement."""
         for cle in NOMS_POSES:
             self.nom_pose(zone, chemin, cle, rangees)
         if all(cle in zone for cle in NOMS_POSES):
             self.signaler(champ(chemin, "labelOver"), "labelOver exclusif de labelUnder")
         elif "labelOver" in zone and "icon" in zone:
             self.signaler(champ(chemin, "labelOver"), "labelOver dans une zone sans icon seulement")
-        zones = self.lire(zone, chemin, "zones", LISTE) or []
-        self.entrees(zones, champ(chemin, "zones"), effectif)
-        if all(zone.get(cle, []) == [] for cle in ("rows", "zones")):
-            self.signaler(chemin, "zone sans rows ni zones non vides")
-        return span
 
     def nom_pose(
         self, zone: Mapping[str, object], chemin: str, cle: str, rangees: Sequence[set[str]]
