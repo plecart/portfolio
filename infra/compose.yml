@@ -52,6 +52,9 @@ services:
       # Le serveur de métriques, que la sonde interroge : dans le conteneur seulement — par défaut,
       # il écoute sur toutes les interfaces, donc sur le réseau du projet.
       TUNNEL_METRICS: 127.0.0.1:20241
+      # HTTP/2 sur TCP (port 7844), tenu sans repli : en QUIC, le transport par défaut, les quatre
+      # connexions tombaient ensemble plusieurs fois par heure (#321).
+      TUNNEL_TRANSPORT_PROTOCOL: http2
     # Sain quand le Tunnel tient au moins une connexion vers Cloudflare (`/ready`). L'image n'a
     # pas de shell : la sonde est le binaire lui-même, qui lit la même adresse dans l'environnement.
     healthcheck:
