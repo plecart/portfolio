@@ -22,8 +22,9 @@ type ViewerProps = {
  * poserait un `<style>` que la CSP de production bloque. On y regarde une image et on la zoome ; on
  * change d'image dans la galerie (#322).
  *
- * @param image L'image que montre la galerie ; jamais une vidéo, dont le plein écran est celui de
- *   ses commandes natives (#322).
+ * @param image L'élément que montre la galerie. La couche ne s'ouvre que sur une image, une vidéo
+ *   ayant le plein écran de ses commandes natives (#322) ; pendant son fondu de sortie, la galerie
+ *   peut déjà montrer une vidéo, dont elle montre alors l'aperçu.
  * @param onClose La fermeture par un toucher du fond, hors de l'image ; Radix tient les autres.
  */
 export function ImageViewer(props: ViewerProps) {
