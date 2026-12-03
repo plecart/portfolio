@@ -445,7 +445,6 @@ class Passe:
         """Vérifie le champ `cle` de `NOMS_POSES`, s'il est présent : des `id`, sans doublon, de
         cartes de la rangée de `RANGEES_DES_NOMS` parmi `rangees`, les `id` lus de chaque rangée
         de la zone — les cartes sous ou au-dessus desquelles le rendu pose son nom."""
-        siennes = set().union(*rangees)
         rang, laquelle = RANGEES_DES_NOMS[cle]
         admises = rangees[rang] if rangees else set()
         sous = champ(chemin, cle)
@@ -456,12 +455,12 @@ class Passe:
                 continue
             if identifiant in cites:
                 self.refuser(f"{sous}[{i}]", "id déjà cité", identifiant)
-            elif identifiant not in siennes:
-                self.refuser(
-                    f"{sous}[{i}]", "attendu l'id d'une carte des rangées de la zone", identifiant
-                )
             elif identifiant not in admises:
-                self.refuser(f"{sous}[{i}]", f"attendu une carte de {laquelle} rangée", identifiant)
+                self.refuser(
+                    f"{sous}[{i}]",
+                    f"attendu l'id d'une carte de {laquelle} rangée de la zone",
+                    identifiant,
+                )
             cites.add(identifiant)
 
     def span(
