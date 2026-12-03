@@ -53,7 +53,8 @@ export function ImageViewer(props: ViewerProps) {
  * précédent, au centre de la zone ; zoomé, ← → ↑ ↓ déplacent l'image. Le double clic et les touches
  * glissent ; l'image suit le reste sans retard. Une touche qui commande la couche rompt un double
  * toucher commencé (`forgetTap`). Échap et le bouton « Fermer l'image » la ferment seule aussi ; le
- * focus revient à « Agrandir l'image ».
+ * focus revient à « Agrandir l'image ». Ce bouton est à 8 px des bords, à 16 px sous 600 px : là
+ * où est « Fermer la fiche », que la croix ne quitte pas en ouvrant la couche (#322).
  */
 function ViewerLayer({ ref, image, onClose }: ViewerProps & { ref?: Ref<HTMLDivElement> }) {
   const [zone, setZone] = useState<HTMLDivElement | null>(null)
@@ -96,9 +97,10 @@ function ViewerLayer({ ref, image, onClose }: ViewerProps & { ref?: Ref<HTMLDivE
       onKeyDown={onKeyDown}
     >
       <DialogTitle className="sr-only">{strings.imageViewer}</DialogTitle>
+      {/* Sous 600 px, à la place même de « Fermer la fiche » (`ProjectDialog`, #322). */}
       <DialogClose
         aria-label={strings.closeImage}
-        className={`absolute top-(--s-2) right-(--s-2) z-10 ${PAPER_BUTTON}`}
+        className={`absolute top-(--s-4) right-(--s-4) z-10 sm:top-(--s-2) sm:right-(--s-2) ${PAPER_BUTTON}`}
       >
         <CloseIcon />
       </DialogClose>
