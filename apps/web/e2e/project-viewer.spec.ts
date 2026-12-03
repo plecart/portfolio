@@ -11,6 +11,7 @@ import {
   arriveAt,
   boundsAt,
   CAPTIONS,
+  closeButton,
   closeImageButton,
   expandButton,
   expectClosed,
@@ -73,8 +74,10 @@ test.describe('l’ouverture', () => {
 
   test('la couche couvre la fenêtre ; l’image entière se centre dans la zone au-dessus de la barre', async ({
     page,
+    isMobile,
   }) => {
     await arriveAt(page, { gallery: THREE_IMAGES })
+    const ficheClose = (await closeButton(page).boundingBox())!
     await openViewer(page)
     const { width, height } = page.viewportSize()!
     const bar = (await viewerBar(page).boundingBox())!
@@ -92,12 +95,11 @@ test.describe('l’ouverture', () => {
       width: side,
       height: side,
     })
-    expect(await closeImageButton(page).boundingBox()).toEqual({
-      x: width - 44,
-      y: 8,
-      width: 36,
-      height: 36,
-    })
+    // À 8 px des bords ; sous 600 px, à 16 px, à la place même de « Fermer la fiche » (#322).
+    const inset = isMobile ? 16 : 8
+    const close = (await closeImageButton(page).boundingBox())!
+    expect(close).toEqual({ x: width - 36 - inset, y: inset, width: 36, height: 36 })
+    if (isMobile) expect(close).toEqual(ficheClose)
   })
 })
 
