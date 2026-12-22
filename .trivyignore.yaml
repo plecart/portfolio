@@ -184,61 +184,141 @@ vulnerabilities:
       Debian 1152790) ; `python:3.12.16-slim-trixie` porte le même paquet.
     expired_at: 2027-02-04
 
-  - id: CVE-2026-124709
+  - id: CVE-2026-119586
     paths:
       - "**/portfolio-api (debian 13.*)"
     statement: >-
-      Place : `libssl3t64`, `openssl` et `openssl-provider-legacy` (OpenSSL 3.5.9), venus de
-      l'image de base, impossibles à retirer — `coreutils`, paquet essentiel, pré-dépend de
-      `libssl3t64`, qui dépend d'`openssl-provider-legacy` ; `ca-certificates` dépend
-      d'`openssl` —, et dont dépendent les modules `ssl` et `hashlib` de Python. Atteinte : non
-      — le défaut est dans le serveur QUIC d'OpenSSL ; `gunicorn` écoute en clair sur TCP
-      (`--bind 0.0.0.0:8000`, Caddy termine TLS), le module `ssl` de Python 3.12.16 n'expose
-      aucune API QUIC, et aucun objet ELF de l'image, `libssl` mise à part, ne référence
-      `OSSL_QUIC_server_method` ni `SSL_new_listener` ; `openssl` ne porte que le client QUIC
-      (relevé dans l'image, 2026-11-21). Alternatives : corrigé en amont par OpenSSL 3.5.10,
-      annoncé pour le 2026-12-01 (avis du 2026-11-17, sévérité « Low ») ; Debian 13 vulnérable,
-      sans correctif : l'exception attend sa publication et la reconstruction de l'image de base ;
-      Debian 12 non touché, mais rouvrirait le choix de Debian 13 (ADR 0014).
-    expired_at: 2026-12-21
+      Place : libsqlite3-0, venue de l'image de base, impossible à retirer — `liblastlog2-2` en
+      dépend, et `util-linux`, paquet essentiel, en pré-dépend. Atteinte : non — le défaut est dans
+      la commande `.recover` du shell `sqlite3`, absent de l'image (relevé le 2026-12-22).
+      Alternatives : corrigé en amont par SQLite 3.55.0 et dans sid, sans correctif dans Debian 13,
+      classé « no-dsa » (bogue Debian 1152878).
+    expired_at: 2027-03-22
 
-  - id: CVE-2026-107494
+  - id: CVE-2026-154739
     paths:
       - "**/portfolio-api (debian 13.*)"
     statement: >-
-      Place : `libssl3t64`, `openssl` et `openssl-provider-legacy` (OpenSSL 3.5.9), comme pour
-      CVE-2026-124709 : impossibles à retirer, et nécessaires aux modules `ssl` et `hashlib` de
-      Python. Atteinte : non — le défaut est dans la file des trames QUIC d'OpenSSL ; trois objets
-      ELF de l'image chargent `libssl.so.3`, le module `_ssl` de Python, la méthode `http` d'apt et
-      `openssl` ; seul `openssl` importe une fonction QUIC (`OSSL_QUIC_client_method`), et rien de
-      ce qui tourne ne le lance (relevé des imports dynamiques, 2026-11-24, sur une image `api`
-      à OpenSSL 3.5.7-1~deb13u3 ; image montée en 3.5.9-1~deb13u1 le 2026-11-28, toujours
-      affectée selon Trivy). Alternatives : corrigé en amont par
-      OpenSSL 3.5.10, annoncé pour le 2026-12-01 (avis du 2026-11-24, sévérité « Low ») ;
-      Debian 13 vulnérable, sans correctif au 2026-11-24 (Trivy : « affected ») : l'exception
-      attend sa publication et la reconstruction de l'image de base ; OpenSSL 3.0, donc Debian 12,
-      non touché, mais rouvrirait le choix de Debian 13 (ADR 0014).
-    expired_at: 2026-12-24
+      Place : libsqlite3-0, venue de l'image de base, impossible à retirer — `liblastlog2-2` en
+      dépend, et `util-linux`, paquet essentiel, en pré-dépend. Atteinte : non — le défaut demande
+      d'exécuter une requête `NEAR` sur une table FTS5 ; rien n'ouvre de base SQLite : `DATABASES`
+      ne nomme que PostgreSQL. Alternatives : corrigé dans les sources de SQLite, dans aucun paquet
+      Debian, classé « no-dsa » (bogue Debian 1158108).
+    expired_at: 2027-03-22
 
-  # --- Image `backup` : le binaire `supercronic` v0.2.51, fichier de sa release (ADR 0018) ------
+  - id: CVE-2026-154740
+    paths:
+      - "**/portfolio-api (debian 13.*)"
+    statement: >-
+      Place : libsqlite3-0, venue de l'image de base, impossible à retirer — `liblastlog2-2` en
+      dépend, et `util-linux`, paquet essentiel, en pré-dépend. Atteinte : non — le défaut demande
+      d'ouvrir une base dont l'index FTS5 est forgé, puis d'y lancer un `MATCH` par préfixe ; rien
+      n'ouvre de base SQLite : `DATABASES` ne nomme que PostgreSQL. Alternatives : corrigé dans les
+      sources de SQLite, dans aucun paquet Debian, classé « no-dsa » (bogue Debian 1158108).
+    expired_at: 2027-03-22
 
-  - id: CVE-2026-97054
+  - id: CVE-2026-91094
+    paths:
+      - "**/portfolio-api (debian 13.*)"
+    statement: >-
+      Place : dpkg, paquet essentiel de Debian venu de l'image de base, impossible à retirer.
+      Atteinte : non — le défaut est dans le déballage d'un paquet source « 3.0 (quilt) » ;
+      `dpkg-source`, qui le fait, n'est pas dans l'image (relevé le 2026-12-22). Alternatives :
+      corrigé par dpkg 1.23.12 dans sid, sans correctif dans Debian 13, classé « no-dsa ».
+    expired_at: 2027-03-22
+
+  - id: CVE-2026-146838
+    paths:
+      - "**/portfolio-api (debian 13.*)"
+    statement: >-
+      Place : libc6 et libc-bin, paquets essentiels de Debian venus de l'image de base, impossibles
+      à retirer. Atteinte : non — le défaut demande une locale au jeu de caractères CP1255 ou CP1258
+      ; l'image n'a que `C`, `C.utf8` et `POSIX` (`locale -a`, 2026-12-22), et tourne sous
+      `LANG=C.UTF-8`. Alternatives : corrigé dans sid, sans correctif dans Debian 13, classé «
+      no-dsa » (bogue Debian 1157142).
+    expired_at: 2027-03-22
+
+  # --- Image `backup` : `supercronic` v0.2.52, fichier de sa release, et `rclone` v1.76.1 (ADR 0018)
+
+  - id: CVE-2026-97044
     paths:
       - usr/local/bin/supercronic
     statement: >-
-      Place : `supercronic` est le processus du conteneur (`CMD ["supercronic", "/etc/crontab"]`),
-      fichier de sa release v0.2.51, compilé avec Go 1.27.3 (`stdlib` v1.27.3 lue par Trivy,
-      2026-11-21). Atteinte : non établie — le défaut touche un serveur HTTP/1 qui borne un corps
-      par `MaxBytesReader` ; `supercronic` n'ouvre de serveur `net/http` que sous
-      `-prometheus-listen-address`, vide par défaut et jamais lu dans l'environnement (`main.go`
-      de v0.2.51), que ni le `CMD` de l'image ni le service `backup` de `infra/compose.yml` ne
-      passent ; aucun test d'image ne l'exerce, d'où 30 jours. Alternatives : corrigé par Go
-      1.26.11 et 1.27.4, absent de toute release de `supercronic` au 2026-11-21 (v0.2.51, du
-      2026-10-21, est la dernière) : l'exception attend la suivante. Le compiler dans l'étage
-      `golang`, comme `age`, rouvrirait la décision de l'ADR 0018.
-    expired_at: 2026-12-21
+      Place : `supercronic` est le processus du conteneur, fichier de sa release v0.2.52, compilé
+      avec Go 1.27.4. Atteinte : non établie, faute de test d'image qui l'exerce, d'où 30 jours — le
+      défaut est dans la conversion d'un nom d'hôte par un client HTTP ; `supercronic` n'est client
+      HTTP que pour Sentry, sous `-sentry-dsn` ou `SENTRY_DSN`, que ni le `CMD` de l'image ni
+      `infra/compose.yml` ne donnent. Alternatives : corrigé par Go 1.27.5, absent de toute release
+      de `supercronic` au 2026-12-22 (v0.2.52 est la dernière) : l'exception attend la suivante. Le
+      compiler dans l'étage `go` rouvrirait la décision de l'ADR 0018.
+    expired_at: 2027-01-21
 
-  # --- Image `caddy` : le binaire `caddy` 2.11.9, compilé par le projet avec Go 1.27.4 ---------
+  - id: CVE-2026-97048
+    paths:
+      - usr/local/bin/supercronic
+    statement: >-
+      Place : `supercronic` est le processus du conteneur, fichier de sa release v0.2.52, compilé
+      avec Go 1.27.4. Atteinte : non établie, faute de test d'image qui l'exerce, d'où 30 jours — le
+      défaut est dans la lecture d'un formulaire par un serveur HTTP ; `supercronic` n'ouvre de
+      serveur HTTP que sous `-prometheus-listen-address`, que ni le `CMD` de l'image ni
+      `infra/compose.yml` ne passent. Alternatives : corrigé par Go 1.27.5, absent de toute release
+      de `supercronic` au 2026-12-22 (v0.2.52 est la dernière) : l'exception attend la suivante. Le
+      compiler dans l'étage `go` rouvrirait la décision de l'ADR 0018.
+    expired_at: 2027-01-21
+
+  - id: CVE-2026-97049
+    paths:
+      - usr/local/bin/supercronic
+    statement: >-
+      Place : `supercronic` est le processus du conteneur, fichier de sa release v0.2.52, compilé
+      avec Go 1.27.4. Atteinte : non établie, faute de test d'image qui l'exerce, d'où 30 jours — le
+      défaut est dans la lecture d'un formulaire `multipart` par un serveur HTTP ; `supercronic`
+      n'ouvre de serveur HTTP que sous `-prometheus-listen-address`, que ni le `CMD` de l'image ni
+      `infra/compose.yml` ne passent. Alternatives : corrigé par Go 1.27.5, absent de toute release
+      de `supercronic` au 2026-12-22 (v0.2.52 est la dernière) : l'exception attend la suivante. Le
+      compiler dans l'étage `go` rouvrirait la décision de l'ADR 0018.
+    expired_at: 2027-01-21
+
+  - id: CVE-2026-97050
+    paths:
+      - usr/local/bin/supercronic
+    statement: >-
+      Place : `supercronic` est le processus du conteneur, fichier de sa release v0.2.52, compilé
+      avec Go 1.27.4. Atteinte : non établie, faute de test d'image qui l'exerce, d'où 30 jours — le
+      défaut est dans le décodage d'un JSON forgé ; `supercronic` ne lit que sa crontab, écrite dans
+      l'image, et n'a ni serveur ni client HTTP actif (`main.go` de v0.2.52). Alternatives : corrigé
+      par Go 1.27.5, absent de toute release de `supercronic` au 2026-12-22 (v0.2.52 est la
+      dernière) : l'exception attend la suivante. Le compiler dans l'étage `go` rouvrirait la
+      décision de l'ADR 0018.
+    expired_at: 2027-01-21
+
+  - id: CVE-2026-97053
+    paths:
+      - usr/local/bin/supercronic
+    statement: >-
+      Place : `supercronic` est le processus du conteneur, fichier de sa release v0.2.52, compilé
+      avec Go 1.27.4. Atteinte : non établie, faute de test d'image qui l'exerce, d'où 30 jours — le
+      défaut demande un client HTTP derrière un proxy `https://` ; `supercronic` n'est client HTTP
+      que pour Sentry, sous `-sentry-dsn` ou `SENTRY_DSN`, que ni le `CMD` de l'image ni
+      `infra/compose.yml` ne donnent. Alternatives : corrigé par Go 1.27.5, absent de toute release
+      de `supercronic` au 2026-12-22 (v0.2.52 est la dernière) : l'exception attend la suivante. Le
+      compiler dans l'étage `go` rouvrirait la décision de l'ADR 0018.
+    expired_at: 2027-01-21
+
+  - id: CVE-2026-97044
+    paths:
+      - usr/local/bin/rclone
+    statement: >-
+      Place : module `golang.org/x/net` v0.62.0 du binaire `rclone`, à la version que fixe sa
+      release v1.76.1. Atteinte : non établie, faute de test d'image qui l'exerce, d'où 30 jours —
+      le défaut épuise le processeur à la conversion d'un nom d'hôte démesuré ; `rclone` ne joint
+      que l'adresse de R2, que fixe `BACKUP_R2_ENDPOINT`, et la copie de la bibliothèque standard
+      est corrigée par Go 1.27.5. Alternatives : corrigé par x/net 0.64.0, absent de rclone 1.76.1,
+      dernière version publiée ; le projet ne monte pas un module au-delà de ce que fixe la release
+      (ADR 0018).
+    expired_at: 2027-01-21
+
+  # --- Image `caddy` : le binaire `caddy` 2.11.9, compilé par le projet avec Go 1.27.5 ---------
   #
   # Ce qui tourne : le Caddyfile de production (`infra/caddy/Caddyfile`) — un serveur de fichiers
   # statiques et un reverse proxy interne vers `api`, routés par nom d'hôte, en HTTP, sans TLS ni
@@ -248,8 +328,8 @@ vulnerabilities:
   # graphe d'appels du binaire : `govulncheck` y trouve tous les symboles vulnérables, le binaire
   # embarquant tous les modules de Caddy. Exception : un paquet qu'aucun chemin de Caddy n'appelle,
   # mesuré par `govulncheck` en mode source sur le module du Dockerfile.
-  # Les versions sont celles que Trivy 0.74.0 lit dans le binaire au scan du 2026-11-07 : `caddy`
-  # v2.11.9, `stdlib` v1.27.3, `golang.org/x/net` v0.60.0. Le projet compile caddy avec le Go de
+  # Les versions sont celles que Trivy 0.74.0 lit dans le binaire au scan du 2026-12-22 : `caddy`
+  # v2.11.9, `stdlib` v1.27.5, `golang.org/x/net` v0.60.0. Le projet compile caddy avec le Go de
   # l'image `golang` épinglée, ses modules aux versions que fixe sa release (ADR 0018) : la
   # bibliothèque standard n'y porte plus d'exception, seuls ses modules en gardent.
 
@@ -286,3 +366,30 @@ vulnerabilities:
       Alternatives : corrigé par x/net 0.62.0, absent de caddy 2.11.9, dernière version
       publiée ; le projet ne monte pas un module au-delà de ce que fixe la release (ADR 0018).
     expired_at: 2027-02-05
+
+  - id: CVE-2026-97044
+    paths:
+      - usr/bin/caddy
+    statement: >-
+      Place : module `golang.org/x/net` v0.60.0 du binaire `caddy`, à la version que fixe la release
+      de caddy 2.11.9. Atteinte : non — le défaut épuise le processeur à la conversion d'un nom
+      d'hôte démesuré ; les appels à `x/net/idna`, relevés dans les sources du module du Dockerfile
+      (2026-12-22), sont dans TLS, ACME, HTTP/3, le client HTTP/2 et `go-urlpattern`, qu'aucune
+      ligne du Caddyfile n'active, et dans `MatchHost.Provision`, qui ne convertit que les hôtes du
+      Caddyfile, au chargement ; la copie de la bibliothèque standard est corrigée par Go 1.27.5.
+      Alternatives : corrigé par x/net 0.64.0, absent de caddy 2.11.9, dernière version publiée ; le
+      projet ne monte pas un module au-delà de ce que fixe la release (ADR 0018).
+    expired_at: 2027-01-21
+
+  - id: CVE-2026-116591
+    paths:
+      - usr/bin/caddy
+    statement: >-
+      Place : module `github.com/klauspost/compress` v1.20.1 du binaire `caddy`, à la version que
+      fixe la release de caddy 2.11.9. Atteinte : non — le défaut est dans la décompression zstd ;
+      les deux paquets du binaire qui importent `zstd`, `encode/zstd` et `timberjack`, n'en
+      appellent que l'encodeur (`go list -deps` avec les étiquettes du projet et lecture des
+      sources, 2026-12-22). Alternatives : corrigé par compress 1.20.2, absent de caddy 2.11.9,
+      dernière version publiée ; le projet ne monte pas un module au-delà de ce que fixe la release
+      (ADR 0018).
+    expired_at: 2027-01-21

@@ -20,26 +20,10 @@
 # `FROM` dépassent donc 100 colonnes : image et empreinte doivent tenir sur la première ligne de
 # l'instruction, la seule que lise Dependabot.
 
-# Nommée une fois et réutilisée par `paquets` et `build` : deux `FROM` littéraux finiraient par
+# Nommée une fois et réutilisée par `build` et `runtime` : deux `FROM` littéraux finiraient par
 # diverger, et l'étage d'exécution est justement celui qu'on relit le moins. Debian 13, la stable
 # en cours : Debian 12 est sorti du support de sécurité régulier le 2026-06-11 (ADR 0014).
-FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
-
-# `paquets` : l'étage que la CI reconstruit à chaque build, sans son cache (`ci.yml`) — les paquets
-# de Debian suivent ses dépôts, pas un fichier du dépôt qu'une clé de cache suivrait. L'étage
-# `runtime` en part ; `build`, dont seuls des fichiers sortent, part de `base` pour garder le cache
-# de ses dépendances.
-#
-# CVE-2026-124851 (HIGH) : `libzstd1`, lié par `libssl3t64`, est corrigé dans Debian
-# (1.5.7+dfsg-1+deb13u1) mais dans aucune image `python:3.12.16-slim-trixie` publiée — relevé le
-# 2026-11-28 sur l'empreinte 5b5fe805, qui porte encore 1.5.7+dfsg-1 (et déjà apt 3.0.4, corrigé).
-# Monté ici jusqu'à ce qu'une empreinte de l'image de base l'embarque. Le scan ne le dira pas : à
-# chaque montée d'empreinte, lire `dpkg-query -W libzstd1` dans la nouvelle image de base, et
-# retirer cet étage dès qu'elle porte 1.5.7+dfsg-1+deb13u1.
-FROM base AS paquets
-RUN apt-get update \
-    && apt-get install --only-upgrade --yes --no-install-recommends libzstd1 \
-    && rm -rf /var/lib/apt/lists/*
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS base
 
 # `uv` dans un étage à lui plutôt que dans un `COPY --from=<image>` : Dependabot ne lit que les
 # lignes `FROM`, et une image citée seulement par `COPY --from` ne serait jamais mise à jour.
@@ -91,7 +75,7 @@ RUN SECRET_KEY=valeur-factice-du-build-qui-ne-signe-rien-hors-de-cette-commande 
     .venv/bin/python apps/api/manage.py collectstatic --noinput
 
 
-FROM paquets AS runtime
+FROM base AS runtime
 
 # Rien de l'étage de build ne traverse, sinon l'environnement et le code : ni `uv`, ni son cache,
 # ni les outils de développement, écartés par `--no-dev`.

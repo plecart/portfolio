@@ -29,7 +29,7 @@ FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0
 # caches de Go — modules et objets de compilation — sont montés hors du layer, qui garde les
 # binaires sans eux : le cache de la CI (`mode=max`) n'en grossit pas. Un étage par outil : monter
 # l'un ne recompile pas l'autre, et BuildKit compile les deux en parallèle.
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS go
 ENV CGO_ENABLED=0
 
 # `age`, comme son workflow de release (`.github/workflows/build.yml`) : `-trimpath`, sans
@@ -46,7 +46,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/g
 FROM go AS rclone
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     go install -trimpath -ldflags "-s -X github.com/rclone/rclone/fs.VersionSuffix=" \
-    github.com/rclone/rclone@v1.76.0
+    github.com/rclone/rclone@v1.76.1
 
 
 # `paquets` : l'étage que la CI reconstruit à chaque build, sans son cache (`ci.yml`) — les paquets
@@ -72,8 +72,8 @@ COPY --from=rclone /go/bin/rclone /usr/local/bin/
 # `supercronic` n'a pas d'image officielle : le fichier de sa release, à la somme SHA-256
 # épinglée, que BuildKit vérifie avant de le copier (ADR 0018). `linux/amd64` seulement,
 # l'architecture du VPS, de la CI et du poste.
-ADD --checksum=sha256:cc232108374e8e2b537045f2d5eaa1229f619db314c3ba6a14d38b35dc0aa123 --chmod=755 \
-    https://github.com/aptible/supercronic/releases/download/v0.2.51/supercronic-linux-amd64 \
+ADD --checksum=sha256:e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f --chmod=755 \
+    https://github.com/aptible/supercronic/releases/download/v0.2.52/supercronic-linux-amd64 \
     /usr/local/bin/supercronic
 
 COPY --chmod=755 infra/backup/backup.sh infra/backup/retention.sh /usr/local/bin/
