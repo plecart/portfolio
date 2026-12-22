@@ -11,3 +11,8 @@
 #   id = "GHSA-xxxx-xxxx-xxxx"   # identifiant rapporté par pip-audit (GHSA, PYSEC ou CVE)
 #   reason = "une ligne : pourquoi l'avis ne s'applique pas ici, ou ce qu'on attend"
 #   expires = 2026-12-31         # date TOML sans guillemets ; l'exception vaut ce jour (UTC) inclus
+
+[[exception]]
+id = "CVE-2026-137940"
+reason = "pillow 13.0.0, dernière version, sans correctif : division entière d'`ImageMath`, module que rien n'importe (`content.images` et `content.variants` n'utilisent qu'`Image` et `ImageOps`)"
+expires = 2027-03-22
