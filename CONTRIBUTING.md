@@ -206,7 +206,7 @@ jamais par d'autres pushes sur une PR. Côté Python, tout avis de sécurité co
 qui ne s'applique pas au projet — ou le temps qu'un correctif paraisse — se suspend par une
 entrée **datée** de [infra/ci/pip-audit-exceptions.toml](infra/ci/pip-audit-exceptions.toml),
 dont le format est en tête du fichier ; la date passée, l'audit rebloque. `npm audit` n'a pas de
-fichier d'exceptions : son arbre se nettoie par les `overrides` du manifeste
+fichier d'exceptions : un avis dont le parent tarde s'écarte par un `overrides` du manifeste
 ([docs/frontend-outillage.md](docs/frontend-outillage.md) §2.4).
 
 **Tests des images.** `make image-test`, porte de CI du job `infra` sur chaque release, et sur
