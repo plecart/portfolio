@@ -43,9 +43,9 @@ PASSWORD = "phrase-de-passe-du-superutilisateur"
 BACKUP_CODE = "codedesecours"
 
 # Le gabarit de connexion de `django-otp`, que celui du projet étend (`access/site.py`), et son
-# empreinte en 1.7.5 : `access/login.html` en recopie le bloc `content`, sans le bouton de défi.
+# empreinte en 1.8.1 : `access/login.html` en recopie le bloc `content`, sans le bouton de défi.
 OTP_LOGIN_TEMPLATE = "otp/admin111/login.html"
-OTP_LOGIN_TEMPLATE_SHA256 = "b5f782875e85a6ceab418ed13bfe817192c77bf67b5c6d4c903c73c60fe4887d"
+OTP_LOGIN_TEMPLATE_SHA256 = "09228f53d271c7c95bb6d1474cefbd52945c9b6d5e9ab5ae14eb686fa1205709"
 
 # Une page de chaque sorte, par sa méthode et sa route : l'index, la liste d'un écran, et l'aperçu
 # Markdown — vue du projet, que `config/urls.py` place sous les règles de l'admin.
@@ -275,9 +275,9 @@ def test_le_jeton_de_l_application_d_un_autre_compte_est_refuse(
 
 
 @pytest.mark.django_db
-def test_avant_le_mot_de_passe_la_connexion_ne_porte_pas_le_selecteur(client: Client) -> None:
-    """La liste des appareils dépend du compte : ni la page servie à un anonyme, ni celle qui suit
-    un mot de passe faux ne la montrent."""
+def test_avant_le_mot_de_passe_la_connexion_ne_porte_ni_selecteur_ni_jeton(client: Client) -> None:
+    """Le second facteur ne se demande qu'à un compte reconnu : ni la page servie à un anonyme, ni
+    celle qui suit un mot de passe faux ne montrent la liste des appareils ou le champ du jeton."""
     enroll(superuser())
 
     anonymous = client.get(reverse("admin:login"))
@@ -285,8 +285,9 @@ def test_avant_le_mot_de_passe_la_connexion_ne_porte_pas_le_selecteur(client: Cl
         reverse("admin:login"), {"username": USERNAME, "password": "faux", "otp_token": ""}
     )
 
-    assertNotContains(anonymous, 'name="otp_device"')
-    assertNotContains(wrong_password, 'name="otp_device"')
+    for page in (anonymous, wrong_password):
+        assertNotContains(page, 'name="otp_device"')
+        assertNotContains(page, 'name="otp_token"')
 
 
 @pytest.mark.django_db
