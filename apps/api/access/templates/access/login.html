@@ -3,8 +3,9 @@
 {% comment %}
 La page de connexion de l'admin (`access/site.py`) : celle de django-otp, dont seul le bloc
 `content` est redéfini, recopié de django-otp 1.8.1 sans le bouton de défi (`otp_challenge`)
-— ni l'application TOTP ni les codes de secours ne savent émettre un défi —, et dont l'envoi dit
-« Connexion » aux deux étapes : son « Continue » n'a pas de traduction française. Une montée qui
+— ni l'application TOTP ni les codes de secours ne savent émettre un défi —, et avec le champ du
+jeton dès la première page, que la bibliothèque n'affiche plus qu'après le mot de passe : la
+connexion se fait en un envoi (`infra/RUNBOOK.md`, « Admin »). Une montée qui
 change le gabarit de la bibliothèque rougit `tests/test_admin_access.py` : relire alors ce bloc
 contre le sien, puis en reporter l'empreinte.
 {% endcomment %}
@@ -50,11 +51,11 @@ contre le sien, puis en reporter l'empreinte.
     {{ form.otp_device.errors }}
     <label for="id_otp_device">{% trans 'OTP Device:' %}</label> {{ form.otp_device }}
   </div>
+  {% endif %}
   <div class="form-row">
     {{ form.otp_token.errors }}
     <label for="id_otp_token" class="required">{% trans 'OTP Token:' %}</label> {{ form.otp_token }}
   </div>
-  {% endif %}
   {% url 'admin_password_reset' as password_reset_url %}
   {% if password_reset_url %}
   <div class="password-reset-link">
