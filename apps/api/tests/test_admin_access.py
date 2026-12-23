@@ -43,7 +43,8 @@ PASSWORD = "phrase-de-passe-du-superutilisateur"
 BACKUP_CODE = "codedesecours"
 
 # Le gabarit de connexion de `django-otp`, que celui du projet étend (`access/site.py`), et son
-# empreinte en 1.8.1 : `access/login.html` en recopie le bloc `content`, sans le bouton de défi.
+# empreinte en 1.8.1 : `access/login.html` en recopie le bloc `content`, à deux écarts
+# près, que son commentaire dit.
 OTP_LOGIN_TEMPLATE = "otp/admin111/login.html"
 OTP_LOGIN_TEMPLATE_SHA256 = "09228f53d271c7c95bb6d1474cefbd52945c9b6d5e9ab5ae14eb686fa1205709"
 
@@ -275,9 +276,12 @@ def test_le_jeton_de_l_application_d_un_autre_compte_est_refuse(
 
 
 @pytest.mark.django_db
-def test_avant_le_mot_de_passe_la_connexion_ne_porte_ni_selecteur_ni_jeton(client: Client) -> None:
-    """Le second facteur ne se demande qu'à un compte reconnu : ni la page servie à un anonyme, ni
-    celle qui suit un mot de passe faux ne montrent la liste des appareils ou le champ du jeton."""
+def test_avant_le_mot_de_passe_la_connexion_porte_le_jeton_sans_le_selecteur(
+    client: Client,
+) -> None:
+    """La liste des appareils dépend du compte : ni la page servie à un anonyme, ni celle qui suit
+    un mot de passe faux ne la montrent. Le champ du jeton, lui, est là dès la première page : la
+    connexion se fait en un envoi, ce que le gabarit de `django-otp` ne permet plus."""
     enroll(superuser())
 
     anonymous = client.get(reverse("admin:login"))
@@ -287,7 +291,7 @@ def test_avant_le_mot_de_passe_la_connexion_ne_porte_ni_selecteur_ni_jeton(clien
 
     for page in (anonymous, wrong_password):
         assertNotContains(page, 'name="otp_device"')
-        assertNotContains(page, 'name="otp_token"')
+        assertContains(page, 'name="otp_token"')
 
 
 @pytest.mark.django_db
