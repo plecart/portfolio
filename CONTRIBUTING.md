@@ -331,7 +331,8 @@ les images Docker, que GitHub ne couvre pas : un avis sur une image se voit au s
 Actions et images sont épinglées par empreinte, derrière leur version la plus précise :
 Dependabot met l'une et l'autre à jour ensemble. Une nouvelle version mineure de Python (3.13)
 n'est jamais proposée — elle se change à la main, dans `.python-version` puis dans l'image ; ses
-versions de correctif (3.12.x) le sont.
+versions de correctif (3.12.x) le sont. De même pour Alpine, base de l'image `backup` : la 3.25 n'a
+plus de `postgresql16-client`, elle attend que Postgres change de majeure.
 
 ## Le flux en une page
 

@@ -12,8 +12,8 @@
 # épinglée ci-dessous : leurs releases embarquent un Go en retard sur ses correctifs (ADR 0018).
 # `supercronic` entre par le fichier de sa release.
 #
-# Qui suit quoi : Dependabot (`.github/dependabot.yml`) propose chaque nouvelle version d'`alpine`
-# et de `golang` — une montée de Go recompile `age` et `rclone` ; les versions d'`age`, `rclone` et
+# Qui suit quoi : Dependabot (`.github/dependabot.yml`) propose chaque correctif d'`alpine` 3.24 —
+# la 3.25 n'a plus de client Postgres 16 — et chaque version de `golang` — une montée de Go recompile `age` et `rclone` ; les versions d'`age`, `rclone` et
 # `supercronic` se montent à la main (`CONTRIBUTING.md`).
 
 # Épinglées étiquette x.y.z et empreinte, `FROM` en colonne 0 : Dependabot propose chaque nouvelle

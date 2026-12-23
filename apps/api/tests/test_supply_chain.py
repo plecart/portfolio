@@ -94,6 +94,14 @@ PYTHON_UPGRADES_IGNORED = {
     "update-types": ["version-update:semver-major", "version-update:semver-minor"],
 }
 
+ALPINE_UPGRADES_IGNORED = {
+    "dependency-name": "alpine",
+    "update-types": ["version-update:semver-major", "version-update:semver-minor"],
+}
+
+# Les images de base dont Dependabot ne propose que les versions de correctif, par leur nom.
+BASE_IMAGE_REFUSALS = {"python": PYTHON_UPGRADES_IGNORED, "alpine": ALPINE_UPGRADES_IGNORED}
+
 NODE_TYPES_UPGRADES_IGNORED = {
     "dependency-name": "@types/node",
     "update-types": ["version-update:semver-major"],
@@ -1119,13 +1127,14 @@ def test_chaque_dossier_surveille_contient_ce_que_dependabot_y_lit(
     assert [path for path in directories if not (path / manifest).exists()] == []
 
 
-def test_dependabot_ne_propose_jamais_de_nouvelle_version_de_python() -> None:
-    """La version de Python est une décision du projet, pas une mise à jour.
+def test_dependabot_ne_propose_que_les_correctifs_de_python_et_d_alpine() -> None:
+    """La version de Python est une décision du projet, pas une mise à jour ; celle d'Alpine attend
+    Postgres (`test_le_refus_d_alpine_tient_tant_que_le_serveur_est_en_16`).
 
     `.python-version` l'épingle et l'image la suit sous test (`test_infra.py`) : une PR qui
     proposerait `3.13.x-slim-trixie` échouerait chaque semaine, par construction. Dependabot ne
-    propose donc, pour l'image qui part de Python, que les versions de correctif de la 3.12 — et
-    pour elle seule : sur une autre image, le refus viserait un paquet qu'elle n'a pas, et
+    propose donc, pour l'image qui part de Python, que les versions de correctif de la 3.12, et
+    pour celle qui part d'Alpine, que celles de la 3.24 — chacune pour elle seule : sur une autre, le refus viserait un paquet qu'elle n'a pas, et
     refuserait en silence le jour où elle en aurait un.
     """
     refusals = {
@@ -1134,19 +1143,31 @@ def test_dependabot_ne_propose_jamais_de_nouvelle_version_de_python() -> None:
         for path in watched_directories(entry)
     }
     expected = {
-        repository_id(dockerfile.parent): (
-            [PYTHON_UPGRADES_IGNORED]
+        repository_id(dockerfile.parent): [
+            refusal
+            for name, refusal in BASE_IMAGE_REFUSALS.items()
             if any(
-                image.startswith("python:")
+                image.startswith(f"{name}:")
                 for _, image in base_images(dockerfile.read_text(encoding="utf-8"))[0]
             )
-            else []
-        )
+        ]
         for dockerfile in DOCKERFILES
     }
 
-    assert [PYTHON_UPGRADES_IGNORED] in expected.values(), "aucune image ne part de Python"
+    for name, refusal in BASE_IMAGE_REFUSALS.items():
+        assert [refusal] in expected.values(), f"aucune image ne part de {name}"
     assert refusals == expected
+
+
+def test_le_refus_d_alpine_tient_tant_que_le_serveur_est_en_16() -> None:
+    """Alpine 3.25 n'a plus de `postgresql16-client`, et `pg_dump` garde la majeure du serveur
+    (`infra/backup/Dockerfile`). Le jour où le serveur quitte la 16, la raison du refus tombe :
+    ce test rougit, et la règle `ignore` d'`alpine` se retire avec lui."""
+    compose_file = REPOSITORY_ROOT / "infra" / "compose.yml"
+    server = re.search(r"image: pgvector/pgvector:\S+-pg(\d+)-", compose_file.read_text("utf-8"))
+
+    assert server is not None, "image de Postgres introuvable dans infra/compose.yml"
+    assert server[1] == "16", "Postgres a quitté la 16 : retire le refus d'alpine (dependabot.yml)"
 
 
 def test_dependabot_ne_propose_jamais_de_nouvelle_majeure_de_redis() -> None:
