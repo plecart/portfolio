@@ -116,6 +116,12 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      # Alpine 3.25 n'a plus de `postgresql16-client`, et `pg_dump` garde la majeure du serveur, 16.
+      # À lever quand Postgres change de majeure : un test rougit ce jour-là
+      # (`apps/api/tests/test_supply_chain.py`). Les correctifs de la 3.24 passent.
+      - dependency-name: alpine
+        update-types: [version-update:semver-major, version-update:semver-minor]
 
   - package-ecosystem: docker
     directory: /infra/caddy

@@ -425,7 +425,7 @@ Elle imprime une seule fois l'URI `otpauth://` et les dix codes : range-les auss
 gestionnaire de mots de passe, et ouvre ou colle l'URI dans l'application TOTP ; rien ne les
 réaffiche. Sans second facteur, l'admin ne sert que sa page de connexion. La connexion se fait en
 un envoi : nom, mot de passe et jeton de l'application. Un code de secours en demande deux : nom et
-mot de passe, jeton vide — la page revient avec le sélecteur « Appareil OTP », présélectionné sur
+mot de passe — la page revient avec le champ du jeton et le sélecteur « Appareil OTP », présélectionné sur
 l'application —, puis « Code de secours » choisi et le code. Envoyé sans ce choix, un code de
 secours est refusé comme un jeton faux de l'application, et reste valable.
 
