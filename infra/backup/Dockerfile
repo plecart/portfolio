@@ -13,11 +13,12 @@
 # `supercronic` entre par le fichier de sa release.
 #
 # Qui suit quoi : Dependabot (`.github/dependabot.yml`) propose chaque correctif d'`alpine` 3.24 —
-# la 3.25 n'a plus de client Postgres 16 — et chaque version de `golang` — une montée de Go recompile `age` et `rclone` ; les versions d'`age`, `rclone` et
-# `supercronic` se montent à la main (`CONTRIBUTING.md`).
+# la 3.25 n'a plus de client Postgres 16 — et chaque version de `golang`, qui recompile `age` et
+# `rclone` ; les versions d'`age`, `rclone` et `supercronic` se montent à la main
+# (`CONTRIBUTING.md`).
 
-# Épinglées étiquette x.y.z et empreinte, `FROM` en colonne 0 : Dependabot propose chaque nouvelle
-# version, étiquette et empreinte ensemble.
+# Épinglées étiquette x.y.z et empreinte, `FROM` en colonne 0 : Dependabot propose étiquette et
+# empreinte ensemble.
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS base
 
 # Le compilateur. Chaque binaire est compilé par `go install <module>@<version>` sous la forme de
