@@ -18,8 +18,8 @@ from testcontainers.core.container import DockerContainer
 # L'image du service `postgres` de `infra/compose.dev.yml` : les tests tournent sur le moteur et
 # les extensions du développement (ADR 0005). `test_compose.py` tient l'égalité des deux.
 POSTGRES_IMAGE = (
-    "pgvector/pgvector:0.8.7-pg16-trixie"
-    "@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8"
+    "pgvector/pgvector:1.0.0-pg16-trixie"
+    "@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30"
 )
 
 # Docker peut ne pas répondre, ou répondre et refuser — un tirage d'image raté, par exemple : le
