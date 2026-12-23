@@ -1134,8 +1134,9 @@ def test_dependabot_ne_propose_que_les_correctifs_de_python_et_d_alpine() -> Non
     `.python-version` l'épingle et l'image la suit sous test (`test_infra.py`) : une PR qui
     proposerait `3.13.x-slim-trixie` échouerait chaque semaine, par construction. Dependabot ne
     propose donc, pour l'image qui part de Python, que les versions de correctif de la 3.12, et
-    pour celle qui part d'Alpine, que celles de la 3.24 — chacune pour elle seule : sur une autre, le refus viserait un paquet qu'elle n'a pas, et
-    refuserait en silence le jour où elle en aurait un.
+    pour celle qui part d'Alpine, que celles de la 3.24 — chacune pour elle seule : sur une
+    autre, le refus viserait un paquet qu'elle n'a pas, et refuserait en silence le jour où elle en
+    aurait un.
     """
     refusals = {
         repository_id(path): entry.get("ignore", [])

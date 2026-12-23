@@ -74,8 +74,8 @@ class SecondFactorAdminSite(OTPAdminSite):
     formulaire prend l'application TOTP quand aucun appareil n'est choisi.
 
     `access/login.html` étend le gabarit de la bibliothèque et n'en redéfinit que le bloc
-    `content`, recopié sans ce bouton : le choix de l'appareil, les champs, les styles et
-    `form.media` restent les siens. Un nom propre au projet plutôt qu'un homonyme du gabarit de la
+    `content`, recopié sans ce bouton et avec le champ du jeton dès la première page : le choix de
+    l'appareil, les styles et `form.media` restent les siens. Un nom propre au projet plutôt qu'un homonyme du gabarit de la
     bibliothèque, qui ne l'emporterait que par l'ordre d'`INSTALLED_APPS`. `test_admin_access.py`
     épingle l'empreinte de ce gabarit : une montée de `django-otp` qui le change rougit, et le bloc
     recopié se relit.
