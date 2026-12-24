@@ -57,21 +57,24 @@ vulnerabilities:
   # --- Image `api` : paquets Debian 13 de l'image de base `python:3.12.16-slim-trixie` -------
   #
   # Ce qui tourne : gunicorn et, pour le service `worker`, celery, sous l'utilisateur `api`, sans
-  # privilège. Mesuré dans l'image : `/etc/fstab` est vide, ni `systemd-homed` ni le module Perl
+  # privilège. Mesuré le 2026-12-24 : `/etc/fstab` est vide, ni `systemd-homed` ni le module Perl
   # `Archive::Tar` n'y sont. Le shell `sqlite3` n'y est pas non plus, et aucun processus de
   # gunicorn ni de celery ne mappe `libsqlite3` (`/proc/<pid>/maps`, 2026-11-01 ; témoin : présente
   # après `import sqlite3`).
+  #
+  # `mount` se retirerait seul, sans lever un avis d'util-linux : Trivy les rapporte aussi sur
+  # `util-linux`, `bsdutils` et leurs bibliothèques, essentiels.
 
   - id: CVE-2026-76642
     paths:
       - "**/portfolio-api (debian 13.*)"
     statement: >-
-      Place : util-linux (`mount`, `login`, `bsdutils` et leurs bibliothèques), paquets essentiels
+      Place : util-linux (avec `bsdutils` et leurs bibliothèques), paquets essentiels
       de Debian venus de l'image de base, impossibles à retirer. Atteinte : non — le défaut
       demande une entrée de `/etc/fstab` qui autorise un montage à un utilisateur, et celui de
-      l'image est vide. Alternatives : aucun correctif dans Debian 13 ; une image de base sans
+      l'image est vide. Alternatives : corrigé dans sid, « no-dsa » dans Debian 13 ; une image sans
       util-linux rouvrirait le choix de Debian 13 (ADR 0014).
-    expired_at: 2026-12-29
+    expired_at: 2027-03-24
 
   - id: CVE-2026-78408
     paths:
@@ -79,10 +82,10 @@ vulnerabilities:
     statement: >-
       Place : util-linux, paquets essentiels de Debian venus de l'image de base, impossibles à
       retirer. Atteinte : non — le défaut demande qu'un opérateur privilégié lance
-      `nsenter --join-cgroup`, que rien dans l'image n'appelle. Alternatives : aucun correctif
-      dans Debian 13 ; une image de base sans util-linux rouvrirait le choix de Debian 13
+      `nsenter --join-cgroup`, que rien n'appelle ici. Alternatives : corrigé dans sid,
+      « no-dsa » dans Debian 13 ; une image de base sans util-linux rouvrirait le choix de Debian 13
       (ADR 0014).
-    expired_at: 2026-12-29
+    expired_at: 2027-03-24
 
   - id: CVE-2026-78409
     paths:
@@ -90,9 +93,9 @@ vulnerabilities:
     statement: >-
       Place : util-linux, paquets essentiels de Debian venus de l'image de base, impossibles à
       retirer. Atteinte : non — le défaut demande une entrée de `/etc/fstab` portant
-      `X-mount.subdir`, et celui de l'image est vide. Alternatives : aucun correctif dans
-      Debian 13 ; une image de base sans util-linux rouvrirait le choix de Debian 13 (ADR 0014).
-    expired_at: 2026-12-29
+      `X-mount.subdir`, et celui de l'image est vide. Alternatives : corrigé dans sid, « no-dsa »
+      dans Debian 13 ; une image de base sans util-linux rouvrirait le choix de Debian 13 (ADR 0014).
+    expired_at: 2027-03-24
 
   - id: CVE-2026-78410
     paths:
@@ -100,10 +103,10 @@ vulnerabilities:
     statement: >-
       Place : util-linux, paquets essentiels de Debian venus de l'image de base, impossibles à
       retirer. Atteinte : non — le défaut demande une entrée de `/etc/fstab` qui autorise un
-      montage lié à un utilisateur, et celui de l'image est vide. Alternatives : aucun correctif
-      dans Debian 13 ; une image de base sans util-linux rouvrirait le choix de Debian 13
+      montage lié à un utilisateur, et celui de l'image est vide. Alternatives : corrigé dans sid,
+      « no-dsa » dans Debian 13 ; une image de base sans util-linux rouvrirait le choix de Debian 13
       (ADR 0014).
-    expired_at: 2026-12-29
+    expired_at: 2027-03-24
 
   - id: CVE-2026-54369
     paths:
@@ -112,9 +115,10 @@ vulnerabilities:
       Place : libacl1, dépendance des paquets essentiels de Debian (coreutils), venue de l'image
       de base. Atteinte : non — le défaut demande un processus privilégié qui lit ou pose des
       ACL sur un chemin que l'attaquant contrôle ; gunicorn et celery tournent sans privilège et
-      ne chargent pas libacl (`/proc/<pid>/maps`, 2026-11-01). Alternatives : corrigé en amont par acl 2.4.0,
-      sans correctif dans Debian 13.
-    expired_at: 2026-12-29
+      ne chargent pas libacl (`/proc/<pid>/maps`, 2026-12-24). Alternatives : corrigé
+      par acl 2.4.0 dans sid, « no-dsa » dans Debian 13 ; attendu d'une version mineure
+      (bogue Debian 1141110).
+    expired_at: 2027-03-24
 
   - id: CVE-2025-69720
     paths:
@@ -122,8 +126,8 @@ vulnerabilities:
     statement: >-
       Place : ncurses, paquets essentiels de Debian venus de l'image de base. Atteinte : non —
       le défaut est dans la commande `infocmp`, présente dans l'image mais que rien n'appelle.
-      Alternatives : corrigé en amont par ncurses 6.5-20251213, sans correctif dans Debian 13.
-    expired_at: 2026-12-29
+      Alternatives : corrigé par ncurses 6.5-20251213 et dans sid, « no-dsa » dans Debian 13.
+    expired_at: 2027-03-24
 
   - id: CVE-2026-16742
     paths:
@@ -131,8 +135,9 @@ vulnerabilities:
     statement: >-
       Place : libsystemd0 et libudev1, bibliothèques dont dépendent les paquets essentiels de
       Debian, venues de l'image de base. Atteinte : non — le défaut est dans le service
-      `systemd-homed`, absent de l'image. Alternatives : aucun correctif dans Debian 13.
-    expired_at: 2026-12-29
+      `systemd-homed`, absent de l'image. Alternatives : corrigé dans sid, « no-dsa » dans
+      Debian 13.
+    expired_at: 2027-03-24
 
   - id: CVE-2026-9538
     paths:
@@ -141,8 +146,8 @@ vulnerabilities:
       Place : perl-base, paquet essentiel de Debian venu de l'image de base, impossible à
       retirer. Atteinte : non — le défaut est dans le module `Archive::Tar`, absent de perl-base,
       et l'application n'exécute pas Perl. Alternatives : correctif reporté par Debian
-      (`fix_deferred`) ; corrigé en amont par Archive::Tar 3.10.
-    expired_at: 2026-12-29
+      (`fix_deferred`) ; corrigé en amont par Archive::Tar 3.10 et dans sid.
+    expired_at: 2027-03-24
 
   - id: CVE-2026-119373
     paths:
