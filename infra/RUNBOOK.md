@@ -512,7 +512,7 @@ redirections le 2026-11-16. Compte protégé par un TOTP, que la connexion Googl
 - **TLS** — minimum 1.2 sur la zone et sur `media.pacome.dev`, deux réglages distincts.
 - **Alerte de budget** — `alerte-1-dollar`, 1 $, par e-mail : Cloudflare n'a pas de plafond dur.
 
-Coût constaté (2026-12-31) : environ 8 € par mois, pour une cible d'une dizaine d'euros (ADR 0023) :
+Coût constaté (2026-11-02, VPS relu le 2026-12-31) : environ 8 € par mois, pour une cible d'une dizaine d'euros (ADR 0023) :
 
 | Poste | Prix | Lu sur |
 |---|---|---|
