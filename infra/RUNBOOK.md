@@ -512,11 +512,11 @@ redirections le 2026-11-16. Compte protégé par un TOTP, que la connexion Googl
 - **TLS** — minimum 1.2 sur la zone et sur `media.pacome.dev`, deux réglages distincts.
 - **Alerte de budget** — `alerte-1-dollar`, 1 $, par e-mail : Cloudflare n'a pas de plafond dur.
 
-Coût constaté (2026-11-02) : environ 15 € par mois, pour une cible d'une dizaine d'euros (ADR 0023) :
+Coût constaté (2026-12-31) : environ 8 € par mois, pour une cible d'une dizaine d'euros (ADR 0023) :
 
 | Poste | Prix | Lu sur |
 |---|---|---|
-| VPS Hetzner CPX12 | 14,39 € TTC par mois, facturation horaire plafonnée | console, [Billing FAQ](https://docs.hetzner.com/cloud/billing/faq/) |
+| VPS Hetzner CX23, qui remplace le CPX12 depuis le 2026-12-31 | 7,19 € TTC par mois, IPv4 comprise, facturation horaire plafonnée | console, [Billing FAQ](https://docs.hetzner.com/cloud/billing/faq/) |
 | `pacome.dev` | 8,20 $ la première année, 12,20 $ par an ensuite | caisse, [Registrar](https://developers.cloudflare.com/registrar/about/) |
 | R2 | 0 $ : 10 Go-mois, 1 M d'opérations A et 10 M d'opérations B inclus ; au-delà 0,015 $ le Go-mois, 4,50 $ et 0,36 $ le million | caisse, [Pricing](https://developers.cloudflare.com/r2/pricing/) |
 | Zero Trust (Access, Tunnel) | 0 $, offre Free, 50 utilisateurs, un seul ici | caisse, [Pricing](https://www.cloudflare.com/plans/sase-zero-trust.md) |
