@@ -526,7 +526,7 @@ s3 = [
 
 [[package]]
 name = "django-stubs"
-version = "6.1.3"
+version = "6.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
@@ -534,22 +534,22 @@ dependencies = [
     { name = "types-pyyaml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ff/8b/7526386c0ee5be4a8bb12796347eb9b260941d03be63f53a6fb2b5a6dfd2/django_stubs-6.1.3.tar.gz", hash = "sha256:ee74a2ac567dcfb99a135cc5d9f092ce9a56266b8b58431e608be1211a42f7a3", size = 348653, upload-time = "2026-12-05T18:38:21.022Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0b/c4/da3118ea49eca82611b082d04661f4d207bd92e09b4a5ccc9d920c9acaba/django_stubs-6.1.4.tar.gz", hash = "sha256:e9ef202ef2307100f4c5fe3ff56bfe3b8b44d426ea2b74fb5f0556f011b14a49", size = 352255, upload-time = "2026-12-25T12:07:53.316Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/47/9da25128418f78b87bffc5559340391d4377a9e9de6b4177794306828d1a/django_stubs-6.1.3-py3-none-any.whl", hash = "sha256:e23bc1b9e700817d1f369bfea62016c55c1d9ad7bc9ba73d3a21fc2008797816", size = 572723, upload-time = "2026-12-05T18:38:19.722Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/00/809fa568c1fadd5810fd5407d4494516d4d3339f5554995bec99882b46b8/django_stubs-6.1.4-py3-none-any.whl", hash = "sha256:0bc0e534b6d78ea94f63929664b231f12eb1915e36cf81a6ebfa9bcaad12b16f", size = 576364, upload-time = "2026-12-25T12:07:51.405Z" },
 ]
 
 [[package]]
 name = "django-stubs-ext"
-version = "6.1.3"
+version = "6.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fc/e7/d76c6260f4e6cd44c63779c297db9c54367995e70cc72d2ff9e3a21f09b2/django_stubs_ext-6.1.3.tar.gz", hash = "sha256:b6eda763b19f469a7baefc434b0a2bfea5cf5760be7c1cadc5d63a6f10f13091", size = 8245, upload-time = "2026-12-05T18:37:58.509Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c0/c2/e9c25f2a6706f9bc47ceb7f928b5c0583afd39932d2c9ca8977d7c80350f/django_stubs_ext-6.1.4.tar.gz", hash = "sha256:f5062ccb3c0b94f3828e9142c5a307c0fffcf1287ecb259c5d1baa00ad27c70c", size = 8251, upload-time = "2026-12-25T12:07:18.406Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/9f/991968d23b80413fc75b602a60afb90c068c0a9f4a701d913d59ad3ccb15/django_stubs_ext-6.1.3-py3-none-any.whl", hash = "sha256:ff528a9b42d8b44e84b6bc4c6256995d852ca66defc41ca76d91af0af37596dc", size = 11140, upload-time = "2026-12-05T18:37:57.476Z" },
+    { url = "https://files.pythonhosted.org/packages/44/89/2e75567332e34960c151232a29cbfb883c82948228e4e164a442501e2b1a/django_stubs_ext-6.1.4-py3-none-any.whl", hash = "sha256:048741e7f9e5398879be500f84556fb4b09816c14509bd6e7333db6ec373d060", size = 11138, upload-time = "2026-12-25T12:07:17.431Z" },
 ]
 
 [[package]]
@@ -1695,7 +1695,7 @@ wheels = [
 
 [[package]]
 name = "testcontainers"
-version = "4.15.0"
+version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docker" },
@@ -1704,9 +1704,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4b/13/2cc466bddf26d0085f30a2b2bd56b7f8708b54a54db833eec97c5c69129b/testcontainers-4.15.0.tar.gz", hash = "sha256:085cde086337632e19002719460b7b80bbab2bdd51bb3ea04f77d0de96504706", size = 95340, upload-time = "2026-07-24T23:08:01.731Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/e4/05d173ff005f3300b23e137219ac212c9ad5c876847fbc86b4e031af1807/testcontainers-4.16.0.tar.gz", hash = "sha256:9de5b02fd5267732fcfd07b3ef7aaef88f269cfededf018469979032135c3918", size = 99544, upload-time = "2026-12-23T19:22:01.116Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/00/7e/424aac8b355597835deb333e757a0e94b5ccf38ad00f07fe6ed1f4e17c88/testcontainers-4.15.0-py3-none-any.whl", hash = "sha256:8796c14e76604031ad39cf0ed3b8e9806283a1fbf5270965c2b1c594caa31b74", size = 160771, upload-time = "2026-07-24T23:08:00.13Z" },
+    { url = "https://files.pythonhosted.org/packages/06/4d/74c04dac8aa3358d922d109159b59368db391e2b74d6f95d13fc130f4662/testcontainers-4.16.0-py3-none-any.whl", hash = "sha256:c94137e015d578c87d987286cd1a0d7a77c66f5f172796390fa04fab92cb23c5", size = 165852, upload-time = "2026-12-23T19:21:59.626Z" },
 ]
 
 [[package]]
